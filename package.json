@@ -1,11 +1,11 @@
 {
-  "name": "spectator-cli",
+  "name": "specter-plan",
   "version": "0.1.0",
   "description": "Cursor-style planning for any coding agent: spec-driven plans on a live page.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "spectator": "dist/src/cli/index.js"
+    "specter": "dist/src/cli/index.js"
   },
   "files": [
     "dist",

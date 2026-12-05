@@ -10,7 +10,7 @@ Each plan is one folder under `.plans/`. The folder name is the plan's `id`.
   design.md          both: design (features) or fix design (bugs)
 ```
 
-Run `spectator validate .plans/<slug>` to check a plan. Errors name the file, the field or heading, and the task ID. Examples: [`examples/feature-dark-mode`](../examples/feature-dark-mode) and [`examples/bug-login-crash`](../examples/bug-login-crash).
+Run `specter validate .plans/<slug>` to check a plan. Errors name the file, the field or heading, and the task ID. Examples: [`examples/feature-dark-mode`](../examples/feature-dark-mode) and [`examples/bug-login-crash`](../examples/bug-login-crash).
 
 ## plan.json
 
@@ -60,7 +60,7 @@ EARS patterns: `WHEN <event>`, `WHILE <state>`, `IF <unwanted condition> THEN`, 
 
 ## bugfix.md (bugs)
 
-Section headings and item templates follow Kiro's bugfix specs. Spectator adds bold IDs so tasks can reference items: `C` for current, `E` for expected, `U` for unchanged.
+Section headings and item templates follow Kiro's bugfix specs. Specter adds bold IDs so tasks can reference items: `C` for current, `E` for expected, `U` for unchanged.
 
 ```markdown
 # Bug analysis
@@ -92,4 +92,4 @@ Free-form markdown. For features: architecture diagram first, then data flow, co
 
 - IDs inside fenced code blocks are ignored.
 - Warnings (missing diagram, a requirement no task covers) don't make a plan invalid.
-- Runtime state (drafts, progress, transcripts) lives in `.plans/.spectator/`, which is gitignored.
+- Runtime state (drafts, progress, transcripts) lives in `.plans/.specter/`, which is gitignored.

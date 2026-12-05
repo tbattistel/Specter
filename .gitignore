@@ -2,5 +2,5 @@ node_modules/
 dist/
 coverage/
 *.log
-.plans/.spectator/
+.plans/.specter/
 .DS_Store

@@ -10,7 +10,7 @@
 </script>
 
 <main>
-  <h1>Spectator</h1>
+  <h1>Specter</h1>
   <p>Server: <span class="status {health}">{health}</span></p>
 </main>
 

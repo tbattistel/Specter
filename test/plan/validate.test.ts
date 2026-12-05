@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '../..');
 const FEATURE = path.join(root, 'examples/feature-dark-mode');
 const BUG = path.join(root, 'examples/bug-login-crash');
 
-const tmpRoot = await mkdtemp(path.join(tmpdir(), 'spectator-test-'));
+const tmpRoot = await mkdtemp(path.join(tmpdir(), 'specter-test-'));
 afterAll(() => rm(tmpRoot, { recursive: true, force: true }));
 
 let n = 0;

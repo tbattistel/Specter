@@ -1,0 +1,403 @@
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import type { ParseArgsConfig } from 'node:util';
+import { openInBrowser } from '../launch/index.js';
+import { formatIssue, loadPlan } from '../plan/index.js';
+import {
+  ensureServer,
+  isHealthy,
+  readServerInfo,
+  runServer,
+  stopServer,
+} from '../server/lifecycle.js';
+import {
+  askQuestion,
+  createDraft,
+  findRoot,
+  getProgress,
+  plansDir,
+  plansWithInbox,
+  readInbox,
+  resolvePlan,
+  waitForDraft,
+  waitForResponse,
+  type Comment,
+  type Draft,
+} from '../store/index.js';
+import { EXIT, UsageError, type Io } from './io.js';
+
+export interface CommandContext {
+  io: Io;
+  json: boolean;
+  rootArg?: string;
+  values: Record<string, unknown>;
+  positionals: string[];
+}
+
+export interface Command {
+  usage: string;
+  summary: string;
+  options?: ParseArgsConfig['options'];
+  run: (ctx: CommandContext) => Promise<number>;
+}
+
+/** Default for `wait` and `ask`: stays under the usual agent tool-call limit of 2 minutes. */
+const DEFAULT_TIMEOUT_S = 100;
+
+const root = (ctx: CommandContext) => (ctx.rootArg ? path.resolve(ctx.rootArg) : findRoot());
+
+function timeoutMs(ctx: CommandContext): number {
+  const raw = ctx.values.timeout as string | undefined;
+  if (raw === undefined) return DEFAULT_TIMEOUT_S * 1000;
+  const s = Number(raw);
+  if (!Number.isFinite(s) || s < 0)
+    throw new UsageError(`--timeout must be a number of seconds, got "${raw}"`);
+  return s * 1000;
+}
+
+function onePositional(ctx: CommandContext, name: string): string {
+  if (ctx.positionals.length !== 1) throw new UsageError(`expected exactly one <${name}>`);
+  return ctx.positionals[0]!;
+}
+
+function out(ctx: CommandContext, value: unknown, text: () => string) {
+  ctx.io.out(ctx.json ? JSON.stringify(value, null, 2) : text());
+}
+
+/** Start (or reuse) the server, unless SPECTER_NO_SERVER=1 (tests, CI without a browser). */
+async function serverUrl(r: string): Promise<string | undefined> {
+  if (process.env.SPECTER_NO_SERVER === '1') return undefined;
+  return (await ensureServer(r)).info.url;
+}
+
+function describeDraft(d: Draft): string {
+  const a = d.answers;
+  if (!a) return '';
+  const lines = [
+    `Type: ${a.type}`,
+    `Interview length: ${a.interviewLength}`,
+    `Description:\n${a.description}`,
+  ];
+  const labels: Record<string, string> = {
+    current: "What's happening",
+    expected: 'What should happen instead',
+    unchanged: 'What must keep working',
+    reproduce: 'How to reproduce',
+    environment: 'Where seen',
+  };
+  for (const [k, v] of Object.entries(a.bug ?? {})) {
+    if (v?.trim()) lines.push(`${labels[k] ?? k}:\n${v.trim()}`);
+  }
+  return lines.join('\n\n');
+}
+
+const newCommand: Command = {
+  usage: 'new [--description <text>]',
+  summary: 'Create a plan draft (or return a submitted one) and print the start page URL',
+  options: { description: { type: 'string', short: 'd' } },
+  async run(ctx) {
+    if (ctx.positionals.length) throw new UsageError('pass the description with --description');
+    const r = root(ctx);
+    const { draft, reused } = await createDraft(r, {
+      description: ctx.values.description as string | undefined,
+    });
+    const base = await serverUrl(r);
+    const url = base ? `${base}/start/${draft.id}` : undefined;
+    out(ctx, { draftId: draft.id, status: draft.status, reused, url, answers: draft.answers }, () =>
+      [
+        url ? `Start page: ${url}` : 'Start page: (server not started)',
+        `Draft: ${draft.id}`,
+        reused
+          ? `This draft was already submitted from the page. Run "specter wait ${draft.id}" to get the answers.`
+          : `Open the URL, then run "specter wait ${draft.id}" until the form is submitted.`,
+      ].join('\n'),
+    );
+    return EXIT.OK;
+  },
+};
+
+const waitCommand: Command = {
+  usage: 'wait <draftId> [--timeout <s>]',
+  summary: 'Wait for the start page to be submitted and print the answers (exit 3 on timeout)',
+  options: { timeout: { type: 'string' } },
+  async run(ctx) {
+    const id = onePositional(ctx, 'draftId');
+    const r = root(ctx);
+    const draft = await waitForDraft(r, id, timeoutMs(ctx));
+    if (!draft) {
+      out(
+        ctx,
+        { draftId: id, status: 'timeout' },
+        () =>
+          `The start page hasn't been submitted yet. Run "specter wait ${id}" again to keep waiting.`,
+      );
+      return EXIT.TIMEOUT;
+    }
+    out(ctx, { draftId: id, status: 'submitted', answers: draft.answers }, () =>
+      describeDraft(draft),
+    );
+    return EXIT.OK;
+  },
+};
+
+const askCommand: Command = {
+  usage: 'ask <plan> --question <text> [--option <text>]... [--timeout <s>]',
+  summary: 'Show a question card on the plan page and wait for the answer (exit 3 on timeout)',
+  options: {
+    question: { type: 'string', short: 'q' },
+    option: { type: 'string', short: 'o', multiple: true },
+    timeout: { type: 'string' },
+  },
+  async run(ctx) {
+    const r = root(ctx);
+    const plan = resolvePlan(r, onePositional(ctx, 'plan'));
+    const text = ctx.values.question as string | undefined;
+    if (!text?.trim()) throw new UsageError('--question is required');
+    const options = (ctx.values.option as string[] | undefined) ?? [];
+    if (options.length > 4) throw new UsageError('at most 4 --option values are allowed');
+    const ms = timeoutMs(ctx);
+    await serverUrl(r);
+    const { question, reattached } = await askQuestion(r, plan.slug, { question: text, options });
+    const result = await waitForResponse(r, plan.slug, question.id, ms);
+    if (!result) {
+      out(
+        ctx,
+        { questionId: question.id, status: 'timeout', reattached },
+        () =>
+          'No answer yet; the question is still open on the page. Run the same command again to keep waiting.',
+      );
+      return EXIT.TIMEOUT;
+    }
+    out(
+      ctx,
+      { questionId: question.id, status: result.status, answer: result.answer, reattached },
+      () => {
+        switch (result.status) {
+          case 'answered':
+            return `Answer: ${result.answer}`;
+          case 'skipped':
+            return 'Skipped: the user wants a different question. Ask another one.';
+          case 'finished':
+            return 'Finished: the user ended the interview. Set the plan status to ready-for-review.';
+          default:
+            return 'This question was replaced by a newer one.';
+        }
+      },
+    );
+    return EXIT.OK;
+  },
+};
+
+const inboxCommand: Command = {
+  usage: 'inbox <plan|--all> [--peek]',
+  summary: 'Print unread comments from the page and mark them read',
+  options: { all: { type: 'boolean' }, peek: { type: 'boolean' } },
+  async run(ctx) {
+    const r = root(ctx);
+    let slugs: string[];
+    if (ctx.values.all) {
+      if (ctx.positionals.length) throw new UsageError('pass either <plan> or --all');
+      slugs = await plansWithInbox(r);
+    } else {
+      slugs = [resolvePlan(r, onePositional(ctx, 'plan')).slug];
+    }
+    const comments: Comment[] = [];
+    for (const slug of slugs)
+      comments.push(...(await readInbox(r, slug, { peek: !!ctx.values.peek })));
+    out(ctx, { comments }, () =>
+      comments.length
+        ? comments.map((c) => `[${c.plan} › ${c.target}] ${c.text}`).join('\n')
+        : 'No unread comments.',
+    );
+    return EXIT.OK;
+  },
+};
+
+interface PlanSummary {
+  slug: string;
+  path: string;
+  valid: boolean;
+  title?: string;
+  type?: string;
+  status?: string;
+  tasks: { total: number; succeeded: number };
+  updatedAt?: string;
+}
+
+async function listPlans(r: string): Promise<PlanSummary[]> {
+  let entries;
+  try {
+    entries = await readdir(plansDir(r), { withFileTypes: true });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw e;
+  }
+  const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.'));
+  const plans = await Promise.all(
+    dirs.map(async (d): Promise<PlanSummary | undefined> => {
+      const dir = path.join(plansDir(r), d.name);
+      const planJson = path.join(dir, 'plan.json');
+      const mtime = await stat(planJson).then(
+        (s) => s.mtime.toISOString(),
+        () => undefined,
+      );
+      if (!mtime) return undefined;
+      const { plan, ok } = await loadPlan(dir);
+      const progress = await getProgress(r, d.name);
+      const tasks = plan?.json.tasks ?? [];
+      return {
+        slug: d.name,
+        path: path.relative(r, dir).split(path.sep).join('/'),
+        valid: ok,
+        title: plan?.json.title,
+        type: plan?.json.type,
+        status: plan?.json.status,
+        tasks: {
+          total: tasks.length,
+          succeeded: tasks.filter((t) => progress.tasks[t.id]?.status === 'succeeded').length,
+        },
+        updatedAt: plan?.json.updatedAt ?? mtime,
+      };
+    }),
+  );
+  return plans
+    .filter((p): p is PlanSummary => !!p)
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+}
+
+const listCommand: Command = {
+  usage: 'list',
+  summary: 'List the plans in this repo',
+  async run(ctx) {
+    if (ctx.positionals.length) throw new UsageError('list takes no arguments');
+    const plans = await listPlans(root(ctx));
+    out(ctx, { plans }, () =>
+      plans.length
+        ? plans
+            .map((p) =>
+              p.valid
+                ? `${p.slug}  ${p.type === 'bugfix' ? 'Bug' : 'Feature'}  ${p.status}  ${p.tasks.succeeded}/${p.tasks.total} tasks  ${p.title}`
+                : `${p.slug}  (invalid: run "specter validate ${p.path}")`,
+            )
+            .join('\n')
+        : 'No plans yet. Run /make-plan in your agent to create one.',
+    );
+    return EXIT.OK;
+  },
+};
+
+const openCommand: Command = {
+  usage: 'open [<plan>] [--print-url]',
+  summary: 'Open the Plans page, or one plan, in the browser',
+  options: { 'print-url': { type: 'boolean' } },
+  async run(ctx) {
+    if (ctx.positionals.length > 1) throw new UsageError('expected at most one <plan>');
+    const r = root(ctx);
+    const plan = ctx.positionals[0] ? resolvePlan(r, ctx.positionals[0]) : undefined;
+    const { info } = await ensureServer(r);
+    const url = plan ? `${info.url}/plans/${plan.slug}` : `${info.url}/`;
+    if (ctx.values['print-url']) {
+      out(ctx, { url }, () => url);
+      return EXIT.OK;
+    }
+    const result = await openInBrowser(url);
+    if (result.reason && result.ok) ctx.io.err(`note: ${result.reason}`);
+    out(ctx, { url: result.url, opened: result.ok, reason: result.reason }, () =>
+      result.ok
+        ? `Opened ${result.url}`
+        : `Couldn't open a browser (${result.reason}). Open this URL yourself: ${result.url}`,
+    );
+    return EXIT.OK;
+  },
+};
+
+const validateCommand: Command = {
+  usage: 'validate <plan>',
+  summary: 'Check a plan and print any problems',
+  async run(ctx) {
+    const arg = onePositional(ctx, 'plan');
+    const r = root(ctx);
+    let dir: string;
+    try {
+      dir = resolvePlan(r, arg).dir;
+    } catch {
+      dir = path.resolve(arg); // let the loader explain what's missing
+    }
+    const result = await loadPlan(dir);
+    if (ctx.json) {
+      ctx.io.out(JSON.stringify({ ok: result.ok, issues: result.issues }, null, 2));
+    } else {
+      for (const issue of result.issues) {
+        (issue.severity === 'error' ? ctx.io.err : ctx.io.out)(formatIssue(issue));
+      }
+      const errors = result.issues.filter((i) => i.severity === 'error').length;
+      const warnings = result.issues.length - errors;
+      if (result.ok) {
+        ctx.io.out(
+          `✓ ${arg} is valid${warnings ? ` (${warnings} warning${warnings > 1 ? 's' : ''})` : ''}`,
+        );
+      } else {
+        ctx.io.err(`✗ ${arg}: ${errors} error${errors > 1 ? 's' : ''}`);
+      }
+    }
+    return result.ok ? EXIT.OK : EXIT.FAILED;
+  },
+};
+
+const serveCommand: Command = {
+  usage: 'serve [--port <n>]',
+  summary: 'Run the server in the foreground (other commands start it automatically)',
+  options: { port: { type: 'string' } },
+  async run(ctx) {
+    const r = root(ctx);
+    const existing = await readServerInfo(r);
+    if (existing && (await isHealthy(existing))) {
+      ctx.io.err(
+        `A server is already running for this repo at ${existing.url} (pid ${existing.pid}).`,
+      );
+      return EXIT.FAILED;
+    }
+    const port = ctx.values.port === undefined ? undefined : Number(ctx.values.port);
+    if (port !== undefined && !Number.isInteger(port))
+      throw new UsageError('--port must be a number');
+    const { info, close } = await runServer(r, { port });
+    out(
+      ctx,
+      info,
+      () => `Specter server for ${info.root}\nListening on ${info.url} (pid ${info.pid})`,
+    );
+    await new Promise<void>((resolve) => {
+      const stop = () => void close().then(resolve);
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+    });
+    return EXIT.OK;
+  },
+};
+
+const stopCommand: Command = {
+  usage: 'stop',
+  summary: "Stop this repo's server",
+  async run(ctx) {
+    if (ctx.positionals.length) throw new UsageError('stop takes no arguments');
+    const stopped = await stopServer(root(ctx));
+    out(ctx, { stopped: !!stopped, pid: stopped?.pid }, () =>
+      stopped ? `Stopped the server (pid ${stopped.pid}).` : 'No server was running.',
+    );
+    return EXIT.OK;
+  },
+};
+
+export const COMMANDS: Record<string, Command> = {
+  new: newCommand,
+  wait: waitCommand,
+  ask: askCommand,
+  inbox: inboxCommand,
+  list: listCommand,
+  open: openCommand,
+  validate: validateCommand,
+  serve: serveCommand,
+  stop: stopCommand,
+};
+
+export { listPlans };

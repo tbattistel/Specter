@@ -1,15 +1,15 @@
-# Spectator v1 — build plan
+# Specter v1 — build plan
 
-**Status:** approved, in progress (task 1 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–2 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
 
-Spectator gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
+Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
 - `/open-plan` shows the plans in this repo, or opens one plan.
 - `/make-plan` opens a one-page start form, writes a first draft of the whole spec, then refines it through an adaptive questionnaire on the page: each question is chosen from your previous answer.
 - Plans follow spec-driven development, like Kiro: **Requirements → Design → Tasks** for features, and **Bug analysis → Fix design → Tasks** for bugs.
 - A runner can execute approved tasks, each in a fresh agent session over ACP (Agent Client Protocol).
 
-> This build plan is markdown on purpose. Plans that Spectator creates use the plan folder format described below.
+> This build plan is markdown on purpose. Plans that Specter creates use the plan folder format described below.
 
 ## How it works
 
@@ -17,21 +17,21 @@ Spectator gives any coding agent a Cursor-style planning page. You talk to **you
 sequenceDiagram
   actor U as You
   participant A as Your agent (Cursor / Codex / Claude Code)
-  participant G as spectator CLI + server
+  participant G as specter CLI + server
   participant P as Plan page (agent's built-in browser)
   U->>A: /make-plan add dark mode
-  A->>G: spectator new --description "add dark mode"
+  A->>G: specter new --description "add dark mode"
   G-->>A: start page URL
   A->>P: open URL in built-in browser
   U->>P: fill in the one-page form, Submit
-  A->>G: spectator wait (returns the form answers)
+  A->>G: specter wait (returns the form answers)
   A->>A: read the repo, write first draft of the spec
   G-->>P: file change → SSE → page shows the plan
   loop Interview: N questions
-    A->>G: spectator ask (next question + suggested answers)
+    A->>G: specter ask (next question + suggested answers)
     G-->>P: question card appears on the plan page
     U->>P: pick an answer or type one
-    G-->>A: spectator ask returns the answer
+    G-->>A: specter ask returns the answer
     A->>A: edit requirements / design / tasks, choose the next question
     G-->>P: page updates instantly, changes highlighted
   end
@@ -77,10 +77,10 @@ sequenceDiagram
 
 ### Talking to the agent from the page
 
-A web page can't push a message into an agent's chat, so Spectator uses two mechanisms that work in every agent:
+A web page can't push a message into an agent's chat, so Specter uses two mechanisms that work in every agent:
 
-- **The agent waits for the page.** `spectator wait` (start page) and `spectator ask` (questionnaire) block until you answer, then return your text. Tool calls have time limits, so they exit with code 3 on timeout and the skill calls them again.
-- **An inbox for everything else.** Text typed when the agent isn't waiting (a comment on a requirement, design section or task) is saved to the plan's inbox. The page shows which state it's in: **"Agent is listening"** or **"Saved — your agent will see this next time you message it."** The agent reads the inbox with `spectator inbox`: automatically through a prompt hook where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; Codex to be checked), and otherwise because the skill tells it to check at the start of every turn.
+- **The agent waits for the page.** `specter wait` (start page) and `specter ask` (questionnaire) block until you answer, then return your text. Tool calls have time limits, so they exit with code 3 on timeout and the skill calls them again.
+- **An inbox for everything else.** Text typed when the agent isn't waiting (a comment on a requirement, design section or task) is saved to the plan's inbox. The page shows which state it's in: **"Agent is listening"** or **"Saved — your agent will see this next time you message it."** The agent reads the inbox with `specter inbox`: automatically through a prompt hook where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; Codex to be checked), and otherwise because the skill tells it to check at the start of every turn.
 
 ### The plan page
 
@@ -98,9 +98,9 @@ Uncluttered by default: each section opens on a short summary, details (acceptan
 
 ## Decisions
 
-- **Your agent does the planning.** Spectator doesn't run its own planning agent. The CLI and skills give your agent what it needs; the UI shows the result.
+- **Your agent does the planning.** Specter doesn't run its own planning agent. The CLI and skills give your agent what it needs; the UI shows the result.
 - **Live updates:** the server watches `.plans/`, re-parses a plan when its files change, and pushes it over SSE. The page patches in place without losing scroll position. Target: under 300 ms from file save to screen. If a file is mid-edit and invalid, the page keeps the last valid version and shows a small warning with the validation error.
-- **Built-in browsers first:** the page must work in Cursor's, Codex's and Claude Code's built-in browsers, and in a normal browser as the fallback. That means: plain `http://127.0.0.1`, no pop-ups or new windows, no service workers, no reliance on cookies or local storage, and a layout that works down to 420 px wide. The skills tell the agent to open the URL in its own browser if it has one, otherwise `spectator open` uses the default browser.
+- **Built-in browsers first:** the page must work in Cursor's, Codex's and Claude Code's built-in browsers, and in a normal browser as the fallback. That means: plain `http://127.0.0.1`, no pop-ups or new windows, no service workers, no reliance on cookies or local storage, and a layout that works down to 420 px wide. The skills tell the agent to open the URL in its own browser if it has one, otherwise `specter open` uses the default browser.
 - **Plan format:** one folder per plan, close to Kiro's layout and easy to read in pull requests:
 
   ```
@@ -113,13 +113,13 @@ Uncluttered by default: each section opens on a short summary, details (acceptan
 
   Tasks live in `plan.json` because they need structure: `id`, `title`, `description`, `dependsOn`, `requirements` (IDs they cover) and `acceptance`.
 - **Language:** TypeScript on Node 20+.
-- **Distribution (v1):** GitHub Releases only. Each release has a standalone `spectator` binary per platform (no runtime needed) and one-line install scripts for macOS/Linux/WSL and Windows. PyPI and npm come later. Skills call the installed `spectator` directly, not `npx`.
+- **Distribution (v1):** GitHub Releases only. Each release has a standalone `specter` binary per platform (no runtime needed) and one-line install scripts for macOS/Linux/WSL and Windows. PyPI and npm come later. Skills call the installed `specter` directly, not `npx`.
 - **HTTP:** Hono, with REST endpoints and server-sent events (SSE).
 - **UI:** Svelte 5 (runes syntax only, enforced by lint), built with Vite. Assets ship prebuilt in the package, work offline and are served from memory.
 - **Diagrams:** the task flowchart is generated from `plan.json` with Svelte Flow and ELK.js, coloured by status. Diagrams in `design.md` and `bugfix.md` are Mermaid with a colourful dark theme, loaded only on pages that have them, behind a `DiagramRenderer` registry.
 - **Maintainability boundaries:** all ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function.
 - **Projects later:** `kind: "project"` and `parentId` are reserved. The UI uses a view registry, so a kanban view can be added later.
-- **Runs live in the server, not the browser tab**, so closing the tab doesn't stop a run. A task succeeds only when the agent ends normally (ACP stopReason `end_turn`) and its last line is a `SPECTATOR_RESULT` JSON line reporting success.
+- **Runs live in the server, not the browser tab**, so closing the tab doesn't stop a run. A task succeeds only when the agent ends normally (ACP stopReason `end_turn`) and its last line is a `SPECTER_RESULT` JSON line reporting success.
 
 ## Layout
 
@@ -130,7 +130,7 @@ src/{cli,plan,store,server,watch,launch,acp,runner}
 web/            Svelte UI: pages/ (plans, start, plan), graph/, renderers/diagrams/, theme
 test/           unit, scripted fake agent, mock ACP agent, Playwright e2e
 .plans/<slug>/  plans (committed)
-.plans/.spectator/   drafts, progress and transcripts (gitignored)
+.plans/.specter/   drafts, progress and transcripts (gitignored)
 ```
 
 ## Tasks
@@ -158,7 +158,7 @@ Task 6 only needs task 2, so it can run in parallel with tasks 3–5. Tasks 1–
 ### 1. `s-foundation`: Repo scaffold and plan format
 Depends on: none
 
-**Scaffold.** `package.json` with a `spectator` bin, TypeScript, Vite with Svelte 5, Hono, vitest, eslint (with the Svelte runes-only rule) and prettier, and `.gitignore` (including `.plans/.spectator/`). CI on ubuntu, macOS and Windows. `dev` scripts: `vite dev` for the UI, `node --watch` for the server.
+**Scaffold.** `package.json` with a `specter` bin, TypeScript, Vite with Svelte 5, Hono, vitest, eslint (with the Svelte runes-only rule) and prettier, and `.gitignore` (including `.plans/.specter/`). CI on ubuntu, macOS and Windows. `dev` scripts: `vite dev` for the UI, `node --watch` for the server.
 
 **Plan format.** JSON Schema for `plan.json`, and documented conventions for `requirements.md`, `bugfix.md` and `design.md` (headings, requirement IDs, EARS criteria). A loader in `src/plan` reads a plan folder into one model. The validator checks:
 - the schema, and that the right markdown files exist for the plan's type,
@@ -170,43 +170,43 @@ Depends on: none
 Error messages name the file, the field or heading, and the task ID, clearly enough for an agent to fix them in one retry. Include one example feature plan and one example bug plan.
 
 - [x] `npm ci && npm run build && npm test` passes on all three CI operating systems
-- [x] `spectator --version` prints the version
+- [x] `specter --version` prints the version
 - [x] Both example plans pass validation
 - [x] A test fixture for each type of error fails with a message naming the file, the field and the task ID
 
 ### 2. `s-state-cli`: State store, CLI and browser launcher
 Depends on: `s-foundation`
 
-**State store** under `.plans/.spectator/`: `drafts/<draftId>.json` (start-page answers), and per plan `questions.json` (the open question and past answers), `inbox.jsonl` (comments not yet read by the agent), `progress.json`, `runs/<runId>.json` and `transcripts/<taskId>/<attempt>.jsonl`. Writes are atomic (temp file, then rename). Progress is keyed by task ID, so editing a plan keeps progress while task IDs stay the same.
+**State store** under `.plans/.specter/`: `drafts/<draftId>.json` (start-page answers), and per plan `questions.json` (the open question and past answers), `inbox.jsonl` (comments not yet read by the agent), `progress.json`, `runs/<runId>.json` and `transcripts/<taskId>/<attempt>.jsonl`. Writes are atomic (temp file, then rename). Progress is keyed by task ID, so editing a plan keeps progress while task IDs stay the same.
 
 **CLI** (all commands support `--json` and documented exit codes):
-- `spectator new [--description <text>]`: create a draft (or return a submitted draft that's waiting), make sure the server is running, print the start page URL
-- `spectator wait <draftId> [--timeout <s>]`: block until the start page is submitted, then print the answers; exit code 3 on timeout so the skill can call it again
-- `spectator ask <plan> --question <text> [--option <text>]... [--timeout <s>]`: show a question card on the plan page, block until it's answered, skipped or the interview is finished, then print the result; calling it again after a timeout re-attaches to the same open question instead of creating a new one
-- `spectator inbox <plan|--all> [--peek]`: print unread comments and mark them read (unless `--peek`)
-- `spectator list`, `spectator open [<plan>] [--print-url]`, `spectator validate <plan>`, `spectator serve`, `spectator stop`
+- `specter new [--description <text>]`: create a draft (or return a submitted draft that's waiting), make sure the server is running, print the start page URL
+- `specter wait <draftId> [--timeout <s>]`: block until the start page is submitted, then print the answers; exit code 3 on timeout so the skill can call it again
+- `specter ask <plan> --question <text> [--option <text>]... [--timeout <s>]`: show a question card on the plan page, block until it's answered, skipped or the interview is finished, then print the result; calling it again after a timeout re-attaches to the same open question instead of creating a new one
+- `specter inbox <plan|--all> [--peek]`: print unread comments and mark them read (unless `--peek`)
+- `specter list`, `specter open [<plan>] [--print-url]`, `specter validate <plan>`, `specter serve`, `specter stop`
 
 **Browser launcher:** `open` on macOS, `xdg-open` on Linux, `start` on Windows. Under WSL: `wslview` if present, otherwise `cmd.exe /c start` or `explorer.exe`, using localhost first and falling back to the WSL VM's IP address with a logged reason.
 
-- [ ] Killing the process mid-write never leaves a corrupt state file
-- [ ] `wait` and `ask` return the answer within 1 second of it being submitted, and exit with code 3 on timeout
-- [ ] Re-running `ask` after a timeout re-attaches to the open question; an answer given between the two calls is not lost
-- [ ] `inbox` returns each comment exactly once
-- [ ] Unit tests cover which launch command is chosen on each platform
-- [ ] `spectator open --print-url` works where no browser is available
+- [x] Killing the process mid-write never leaves a corrupt state file
+- [x] `wait` and `ask` return the answer within 1 second of it being submitted, and exit with code 3 on timeout
+- [x] Re-running `ask` after a timeout re-attaches to the open question; an answer given between the two calls is not lost
+- [x] `inbox` returns each comment exactly once
+- [x] Unit tests cover which launch command is chosen on each platform
+- [x] `specter open --print-url` works where no browser is available
 
 ### 3. `s-server-live`: Server, live updates and skills
 Depends on: `s-state-cli`
 
-**Server.** Hono on 127.0.0.1 on a random free port. Writes `~/.spectator/server.json` (port, process ID, token, version); later CLI calls health-check and reuse it, or start a new detached server. Every request needs the per-server token in the URL. REST endpoints for plans, drafts (read and submit), questions (answer, skip, finish early), comments, approval, progress, runs and transcripts, plus one SSE stream. The server tracks whether an agent is currently waiting on a plan (an `ask` or `wait` call is open), so the page can show "Agent is listening".
+**Server.** Hono on 127.0.0.1 on a random free port. Writes `~/.specter/servers/<hash of repo root>.json` (port, process ID, token, version), one server per repo; later CLI calls health-check and reuse it, or start a new detached server. (Task 2 already built this lifecycle without the token; this task adds the token. For the WSL fallback in task 2's launcher to work, bind the WSL VM's IP address as well when Windows can't reach localhost.) Every request needs the per-server token in the URL. REST endpoints for plans, drafts (read and submit), questions (answer, skip, finish early), comments, approval, progress, runs and transcripts, plus one SSE stream. The server tracks whether an agent is currently waiting on a plan (an `ask` or `wait` call is open), so the page can show "Agent is listening".
 
 **Live updates.** A watcher on `.plans/` debounces changes (about 50 ms), reloads and validates the affected plan, and pushes either the new plan model or the validation errors over SSE. A test measures save-to-event time.
 
 **Skills.**
-- `make-plan`: run `spectator new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `spectator open`; call `spectator wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `spectator ask`, exactly N questions one at a time, each with 2–4 suggested answers. After every answer: edit the spec, update `interview.asked`, run `spectator validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
-- Both skills: check `spectator inbox` at the start of every turn and act on any comments. Includes the spec-writing rules: EARS criteria, a diagram in every design, tasks sized to about 300k tokens of context, the bug plan rules (regression test first, unchanged-behavior check last), and what makes a good interview question.
-- `open-plan`: run `spectator open` (or `spectator list --print-url`) and open the URL the same way.
-- `spectator install-skills [--claude|--cursor|--codex]` copies the skills to where each agent looks for them, and installs a prompt hook that adds unread inbox comments to your next message where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; check Codex).
+- `make-plan`: run `specter new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `specter open`; call `specter wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `specter ask`, exactly N questions one at a time, each with 2–4 suggested answers. After every answer: edit the spec, update `interview.asked`, run `specter validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
+- Both skills: check `specter inbox` at the start of every turn and act on any comments. Includes the spec-writing rules: EARS criteria, a diagram in every design, tasks sized to about 300k tokens of context, the bug plan rules (regression test first, unchanged-behavior check last), and what makes a good interview question.
+- `open-plan`: run `specter open` (or `specter list --print-url`) and open the URL the same way.
+- `specter install-skills [--claude|--cursor|--codex]` copies the skills to where each agent looks for them, and installs a prompt hook that adds unread inbox comments to your next message where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; check Codex).
 
 - [ ] Two CLI calls in a row start exactly one server; a stale `server.json` is replaced automatically
 - [ ] A request without the token gets a 401
@@ -227,7 +227,7 @@ Depends on: `s-server-live`
 
 - [ ] Works with no network connection
 - [ ] The Start page fits on one screen at 1280×800 for a bug plan, and works at 420 px wide
-- [ ] Submitting the form while `spectator wait` is running returns the exact answers to the CLI
+- [ ] Submitting the form while `specter wait` is running returns the exact answers to the CLI
 - [ ] The app's JavaScript bundle (excluding lazily loaded chunks) is under 150 KB gzipped
 
 ### 5. `s-plan-page`: The one-page plan view
@@ -242,7 +242,7 @@ Depends on: `s-ui-start`
 - **Comments:** a Comment button on each section, requirement and task. A status chip shows "Agent is listening" or "Saved — your agent will see this next time you message it".
 
 - [ ] Editing `design.md` on disk updates the page in under 300 ms without moving the scroll position, and highlights the Design section
-- [ ] Answering a question card returns the answer to a waiting `spectator ask`, and the next card appears when the agent asks it
+- [ ] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
 - [ ] The question card and comment box are fully usable by keyboard and at 420 px wide
 - [ ] A 20-task plan lays out without overlapping nodes
 - [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide
@@ -251,9 +251,9 @@ Depends on: `s-ui-start`
 Depends on: `s-state-cli`
 
 - An ACP client over stdio, built on the official TypeScript SDK. All ACP code stays in `src/acp`.
-- Agents configured in `~/.spectator/config.json` and `.plans/spectator.config.json`. Codex (via `codex-acp`) and Cursor (via the Cursor CLI's ACP mode) are built in; **verify Cursor's exact command in this task**. Custom agents are `{command, args, env}`.
+- Agents configured in `~/.specter/config.json` and `.plans/specter.config.json`. Codex (via `codex-acp`) and Cursor (via the Cursor CLI's ACP mode) are built in; **verify Cursor's exact command in this task**. Custom agents are `{command, args, env}`.
 - Each task gets a fresh agent process and session in the repo root, with a configurable permission policy.
-- The prompt contains the plan's overview, the relevant requirements and design, the task, its acceptance criteria and the `SPECTATOR_RESULT` rule.
+- The prompt contains the plan's overview, the relevant requirements and design, the task, its acceptance criteria and the `SPECTER_RESULT` rule.
 - A mock ACP agent can be scripted to succeed, report failure, omit the result line, crash or hang.
 
 - [ ] Against the mock agent, all five outcomes are classified correctly
@@ -281,7 +281,7 @@ Depends on: `s-ui-run`
 Playwright tests against a real server, a scripted fake agent (a test script that drives the CLI and edits plan files the way an agent would), and the mock ACP agent. Cases:
 - `/make-plan` flow: start page → submit → first draft appears → 3 questions answered on the page, each followed by live spec edits and the next question → approve,
 - Skip and Finish early on the question card; an `ask` timeout and re-run while the card stays open,
-- a comment saved while no agent is waiting is returned once by `spectator inbox`,
+- a comment saved while no agent is waiting is returned once by `specter inbox`,
 - the **Make plan** button flow with a later `/make-plan` picking up the draft,
 - a single run, a batch run, a failure then retry,
 - closing and reopening the tab mid-run, restarting the server mid-run.
@@ -295,27 +295,27 @@ Depends on: `s-e2e`
 
 **Install scripts**, attached to every release:
 - `install.sh` (macOS, Linux, WSL) and `install.ps1` (Windows).
-- Detect OS and CPU, download the matching binary from the latest release (or a version passed as an argument), verify it against `SHA256SUMS`, and put it on the PATH (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\spectator` on Windows, adding it to the user PATH if needed).
-- Then run `spectator install-skills` for each agent found (Claude Code, Cursor, Codex).
+- Detect OS and CPU, download the matching binary from the latest release (or a version passed as an argument), verify it against `SHA256SUMS`, and put it on the PATH (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\specter` on Windows, adding it to the user PATH if needed).
+- Then run `specter install-skills` for each agent found (Claude Code, Cursor, Codex).
 - Running the script again upgrades in place.
 
-**CLI:** `spectator update` re-runs the same steps from inside the program; `spectator --version` shows the version and build commit.
+**CLI:** `specter update` re-runs the same steps from inside the program; `specter --version` shows the version and build commit.
 
 **Release workflow.** A GitHub Actions workflow triggered by a `v*` tag runs the full test suite, builds every binary on its native runner, smoke-tests each binary (`--version`, `validate` on the example plans, start the server and fetch the UI), and publishes a GitHub Release with the binaries, `SHA256SUMS`, both install scripts and release notes generated from commits.
 
 PyPI wheels (for `uv tool install` / `uvx`) and npm are **out of scope for v1**. Keep the build output so they can wrap the same binaries later.
 
 - [ ] Pushing a `v0.1.0-rc.1` tag produces a release with five binaries, `SHA256SUMS` and both install scripts
-- [ ] On a clean machine for each OS (no Node installed), the one-line install puts `spectator` on the PATH, and `spectator --version` and `/open-plan` work
+- [ ] On a clean machine for each OS (no Node installed), the one-line install puts `specter` on the PATH, and `specter --version` and `/open-plan` work
 - [ ] The install script refuses a binary whose checksum doesn't match
-- [ ] Re-running the install script, or `spectator update`, upgrades an older version in place
+- [ ] Re-running the install script, or `specter update`, upgrades an older version in place
 
 ### 11. `s-smoke-docs`: Smoke tests and docs
 Depends on: `s-release`
 
 **Smoke tests.** Use binaries installed from the release candidate. A checklist in `docs/smoke-test.md` for `/make-plan` and `/open-plan` with real agents: Cursor, Codex and Claude Code, each using **its own built-in browser** and the default-browser fallback, on Windows, macOS, Linux and WSL (NAT and mirrored networking). Record the exact way each agent opens a URL in its browser, and update the skills if it differs. Record results in the doc.
 
-**Docs.** README: install (the one-line scripts and manual download), updating, the two skills, the start page and interview, the plan folder format, agent config including custom ACP agents, where state is stored, reserved project fields, and how to develop Spectator.
+**Docs.** README: install (the one-line scripts and manual download), updating, the two skills, the start page and interview, the plan folder format, agent config including custom ACP agents, where state is stored, reserved project fields, and how to develop Specter.
 
 - [ ] Every agent × OS combination is recorded as pass, as fail with a link to an issue, or as N/A with a reason
 - [ ] A new user can go from the one-line install to an approved plan by following only the README
@@ -325,4 +325,4 @@ Depends on: `s-release`
 - Confirm how each agent opens a URL in its built-in browser (Cursor, Codex, Claude Code), in `s-smoke-docs` and earlier if possible.
 - Confirm the command that starts Cursor's CLI in ACP mode (in `s-acp`).
 - Confirm which prompt hooks Cursor and Codex offer for delivering inbox comments (in `s-server-live`).
-- ~~Confirm Kiro's bugfix-spec structure~~: confirmed in `s-foundation` (headings and WHEN … THEN templates match; Spectator adds C/E/U IDs). See docs/plan-format.md.
+- ~~Confirm Kiro's bugfix-spec structure~~: confirmed in `s-foundation` (headings and WHEN … THEN templates match; Specter adds C/E/U IDs). See docs/plan-format.md.
