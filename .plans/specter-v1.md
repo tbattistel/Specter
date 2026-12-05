@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–3 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–4 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -227,10 +227,12 @@ Depends on: `s-server-live`
 - **Start page:** Type, Description, Interview length, and the bug prompts when Type is Bug, all on one page with guiding placeholder text. Submitting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
 - When the agent writes the first draft, the Start page switches to the Plan page by itself.
 
-- [ ] Works with no network connection
-- [ ] The Start page fits on one screen at 1280×800 for a bug plan, and works at 420 px wide
-- [ ] Submitting the form while `specter wait` is running returns the exact answers to the CLI
-- [ ] The app's JavaScript bundle (excluding lazily loaded chunks) is under 150 KB gzipped
+- [x] Works with no network connection
+- [x] The Start page fits on one screen at 1280×800 for a bug plan, and works at 420 px wide
+- [x] Submitting the form while `specter wait` is running returns the exact answers to the CLI
+- [x] The app's JavaScript bundle (excluding lazily loaded chunks) is under 150 KB gzipped
+
+Built notes: the JS bundle is about 24 KB gzipped. Fonts are the system font stack, so nothing is downloaded. `plan.json` gained an optional `draftId`; the make-plan skill sets it, and the Start page switches to the plan whose `draftId` matches (or, failing that, to the first new plan after the agent picked up the draft). The Plan page is a live header and overview until task 5. Checked by hand in the built-in browser at 1280×800 (the bug form fits exactly) and 420 px (no horizontal scrolling); Playwright coverage comes in task 9.
 
 ### 5. `s-plan-page`: The one-page plan view
 Depends on: `s-ui-start`

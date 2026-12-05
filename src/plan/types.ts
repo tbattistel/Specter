@@ -32,6 +32,8 @@ export interface PlanJson {
   kind?: 'plan' | 'project';
   /** Reserved for projects. */
   parentId?: string;
+  /** The start-page draft this plan came from, so the start page can switch to it. */
+  draftId?: string;
   type: PlanType;
   title: string;
   overview?: string;

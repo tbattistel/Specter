@@ -16,18 +16,19 @@ Run `specter validate .plans/<slug>` to check a plan. Errors name the file, the 
 
 Schema: [`schema/plan.v1.schema.json`](../schema/plan.v1.schema.json).
 
-| Field                    | Type                                                                                     | Notes                                                         |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `version`                | `1`                                                                                      | Required.                                                     |
-| `id`                     | string                                                                                   | Required. Must equal the folder name. `^[a-z0-9][a-z0-9-]*$`. |
-| `type`                   | `feature` \| `bugfix`                                                                    | Required. Decides which markdown files are needed.            |
-| `title`                  | string                                                                                   | Required.                                                     |
-| `overview`               | string                                                                                   | Two or three sentences for the top of the plan page.          |
-| `status`                 | `draft` \| `interviewing` \| `ready-for-review` \| `approved` \| `in-progress` \| `done` | Required.                                                     |
-| `interview`              | `{ asked, total }`                                                                       | Required. `total` is 0–20.                                    |
-| `tasks`                  | array                                                                                    | Required. See below.                                          |
-| `createdAt`, `updatedAt` | ISO 8601 string                                                                          | Optional.                                                     |
-| `kind`, `parentId`       | —                                                                                        | Reserved for projects. `kind: "project"` is rejected in v1.   |
+| Field                    | Type                                                                                     | Notes                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `version`                | `1`                                                                                      | Required.                                                                                      |
+| `id`                     | string                                                                                   | Required. Must equal the folder name. `^[a-z0-9][a-z0-9-]*$`.                                  |
+| `type`                   | `feature` \| `bugfix`                                                                    | Required. Decides which markdown files are needed.                                             |
+| `title`                  | string                                                                                   | Required.                                                                                      |
+| `overview`               | string                                                                                   | Two or three sentences for the top of the plan page.                                           |
+| `status`                 | `draft` \| `interviewing` \| `ready-for-review` \| `approved` \| `in-progress` \| `done` | Required.                                                                                      |
+| `interview`              | `{ asked, total }`                                                                       | Required. `total` is 0–20.                                                                     |
+| `tasks`                  | array                                                                                    | Required. See below.                                                                           |
+| `createdAt`, `updatedAt` | ISO 8601 string                                                                          | Optional.                                                                                      |
+| `draftId`                | string                                                                                   | The start-page draft (`d_…`) the plan came from. The start page uses it to switch to the plan. |
+| `kind`, `parentId`       | —                                                                                        | Reserved for projects. `kind: "project"` is rejected in v1.                                    |
 
 Each task:
 
