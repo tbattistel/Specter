@@ -81,6 +81,9 @@ export class PlanWatcher {
   private listening: Listening = { plans: [], drafts: [] };
   private listeners = new Set<(e: WatchEvent) => void>();
   private fsWatcher?: FSWatcher;
+  /** Linux: one watcher per folder (recursive watching there can miss early changes). */
+  private dirWatchers = new Map<string, FSWatcher>();
+  private readonly perDir = process.platform !== 'win32' && process.platform !== 'darwin';
   private pollTimer?: NodeJS.Timeout;
   private debounceTimer?: NodeJS.Timeout;
   private scanning?: Promise<void>;
@@ -104,6 +107,8 @@ export class PlanWatcher {
   close(): void {
     this.closed = true;
     this.fsWatcher?.close();
+    for (const w of this.dirWatchers.values()) w.close();
+    this.dirWatchers.clear();
     clearInterval(this.pollTimer);
     clearTimeout(this.debounceTimer);
     this.listeners.clear();
@@ -137,13 +142,41 @@ export class PlanWatcher {
     await this.runScan();
   }
 
+  private onFsEvent = (file: string | Buffer | null) => {
+    if (file && /\.(tmp|lock)$|\.lock[\\/]/.test(String(file))) return;
+    this.schedule(this.debounceMs);
+  };
+
+  /** Linux: watch exactly the folders the last scan found (plus `.plans/` itself). */
+  private syncDirWatchers(dirs: Set<string>) {
+    if (!this.perDir || this.closed) return;
+    const wanted = new Set(['', ...dirs]);
+    for (const [rel, w] of this.dirWatchers) {
+      if (!wanted.has(rel)) {
+        w.close();
+        this.dirWatchers.delete(rel);
+      }
+    }
+    for (const rel of wanted) {
+      if (this.dirWatchers.has(rel)) continue;
+      try {
+        const w = watch(path.join(plansDir(this.root), rel), (_e, f) => this.onFsEvent(f));
+        w.on('error', () => {
+          w.close();
+          this.dirWatchers.delete(rel);
+        });
+        this.dirWatchers.set(rel, w);
+      } catch {
+        // folder vanished; the next scan sorts it out
+      }
+    }
+  }
+
   private watchFs() {
+    if (this.perDir) return; // set up by syncDirWatchers after each scan
     const dir = plansDir(this.root);
     try {
-      this.fsWatcher = watch(dir, { recursive: true }, (_event, file) => {
-        if (file && /\.(tmp|lock)$|\.lock[\\/]/.test(String(file))) return;
-        this.schedule(this.debounceMs);
-      });
+      this.fsWatcher = watch(dir, { recursive: true }, (_event, file) => this.onFsEvent(file));
       this.fsWatcher.on('error', () => {
         // Fall back to polling only (e.g. the folder was removed).
         this.fsWatcher?.close();
@@ -205,7 +238,8 @@ export class PlanWatcher {
   }
 
   private async scan(emit: boolean): Promise<void> {
-    const next = await collectSigs(this.root);
+    const { sigs: next, dirs } = await collectSigs(this.root);
+    this.syncDirWatchers(dirs);
     const changed = new Set<string>();
     for (const [file, sig] of next) if (this.sigs.get(file) !== sig) changed.add(file);
     for (const file of this.sigs.keys()) if (!next.has(file)) changed.add(file);
@@ -277,9 +311,10 @@ export async function unreadCount(root: string, slug: string): Promise<number> {
  * Signatures of the files that matter, keyed by path relative to `.plans/` (with `/`):
  * plan folders' files, and the state store except transcripts and lock folders.
  */
-async function collectSigs(root: string): Promise<Sigs> {
+async function collectSigs(root: string): Promise<{ sigs: Sigs; dirs: Set<string> }> {
   const base = plansDir(root);
   const sigs: Sigs = new Map();
+  const dirs = new Set<string>();
   const walk = async (rel: string, depth: number): Promise<void> => {
     let entries;
     try {
@@ -293,6 +328,7 @@ async function collectSigs(root: string): Promise<Sigs> {
         if (e.isDirectory()) {
           if (depth >= 4 || e.name.endsWith('.lock') || e.name === 'transcripts') return;
           if (depth === 0 && e.name.startsWith('.') && e.name !== STATE_DIR) return;
+          dirs.add(childRel);
           return walk(childRel, depth + 1);
         }
         if (!e.isFile() || /\.tmp$/.test(e.name) || depth === 0) return;
@@ -306,5 +342,5 @@ async function collectSigs(root: string): Promise<Sigs> {
     );
   };
   await walk('', 0);
-  return sigs;
+  return { sigs, dirs };
 }
