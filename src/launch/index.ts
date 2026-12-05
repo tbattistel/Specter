@@ -101,20 +101,17 @@ function run(cmd: string, args: string[], timeoutMs: number): Promise<string | u
   });
 }
 
-/** Under WSL: can Windows reach `url`'s /api/health? Uses Windows' own curl.exe. */
+/**
+ * Under WSL: can Windows reach `url`'s /api/health? Uses Windows' own curl.exe. The
+ * access token (`?t=`) is carried over from `url`.
+ */
 export async function windowsCanReach(url: string): Promise<boolean> {
+  const health = new URL('/api/health', url);
+  const token = new URL(url).searchParams.get('t');
+  if (token) health.searchParams.set('t', token);
   const code = await run(
     'curl.exe',
-    [
-      '-s',
-      '-o',
-      'NUL',
-      '-w',
-      '%{http_code}',
-      '--max-time',
-      '2',
-      `${new URL(url).origin}/api/health`,
-    ],
+    ['-s', '-o', 'NUL', '-w', '%{http_code}', '--max-time', '2', health.href],
     4000,
   );
   return code === '200';
