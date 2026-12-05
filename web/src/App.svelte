@@ -20,7 +20,7 @@
   </span>
 </header>
 
-<main>
+<main class:wide={router.route.page === 'plan'}>
   {#if !token}
     <div class="error-box">
       This link has no access token. Run <code>specter open</code> in your terminal or agent to get a
@@ -81,6 +81,9 @@
     max-width: 980px;
     margin: 0 auto;
     padding: 1.25rem 1.25rem 2rem;
+  }
+  main.wide {
+    max-width: 1220px;
   }
   @media (max-width: 480px) {
     main {

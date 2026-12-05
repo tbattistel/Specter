@@ -40,7 +40,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 
 ## Status (2026-12-05)
 
-**Tasks 1–4 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI's Plans and Start pages. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
+**Tasks 1–5 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages and the live one-page plan view. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
 
 - The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way.
 - The plan now covers the agent-driven flow above, the one-page start form, Kiro-style specs, live updates, the folder-per-plan format and the tech stack below.
@@ -69,7 +69,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 
 ## Next steps
 
-Build the remaining tasks below, in order. Next: Task 5 (Task 6 can run in parallel).
+Build the remaining tasks below, in order. Next: Task 6 (ACP client), then 7 and 8 for running tasks from the page.
 
 Each task is sized to fit in **one agent session of about 300k tokens of context**, including reading the plan and existing code, writing the code and tests, and fixing failures. A fresh agent should be able to complete each task with only the plan and the repo as context.
 

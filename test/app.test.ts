@@ -242,7 +242,7 @@ describe('live updates', () => {
     await stop();
     const listening = events.find((e) => e.event === 'listening')?.data as { plans: string[] };
     expect(listening.plans).toEqual([SLUG]);
-    expect(events.find((e) => e.event === 'inbox')?.data).toEqual({ unread: 1 });
+    expect(events.find((e) => e.event === 'inbox')?.data).toEqual({ unread: 1, slug: SLUG });
   });
 
   it('pushes draft events', async () => {

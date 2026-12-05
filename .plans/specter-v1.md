@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–4 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–5 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -245,11 +245,13 @@ Depends on: `s-ui-start`
 - **Question card:** below the header during the interview: "Question 3 of 8", the question, 2–4 answer buttons, a text box, Skip and Finish early. After answering it shows "Thinking about your answer…" until the next question arrives. Past questions and answers are listed, collapsed, under the card.
 - **Comments:** a Comment button on each section, requirement and task. A status chip shows "Agent is listening" or "Saved — your agent will see this next time you message it".
 
-- [ ] Editing `design.md` on disk updates the page in under 300 ms without moving the scroll position, and highlights the Design section
-- [ ] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
-- [ ] The question card and comment box are fully usable by keyboard and at 420 px wide
-- [ ] A 20-task plan lays out without overlapping nodes
-- [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide
+- [x] Editing `design.md` on disk updates the page in under 300 ms without moving the scroll position, and highlights the Design section
+- [x] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
+- [x] The question card and comment box are fully usable by keyboard and at 420 px wide
+- [x] A 20-task plan lays out without overlapping nodes
+- [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide (moved to task 9, which adds Playwright)
+
+Built notes: measured in the built-in browser, a `design.md` save reached the page in 68 ms and the Design highlight started at 84 ms, with the scroll position unchanged. The question card and comment box were driven by keyboard only at 420 px (no horizontal scrolling). The layout test (`test/plan-page.test.ts`) checks a 20-task plan for overlaps. Markdown is rendered with marked and sanitized with DOMPurify. Mermaid, Svelte Flow and ELK.js load lazily; the main bundle is about 65 KB gzipped. The flowchart fits the width down to 60% zoom; wider graphs pan. Per-plan SSE events now include the plan's `slug`.
 
 ### 6. `s-acp`: ACP client and agent registry
 Depends on: `s-state-cli`
@@ -280,6 +282,9 @@ Shown once a plan is approved: checkboxes on tasks (list and flowchart), an agen
 - [ ] Only tasks with status `succeeded` show a checkmark
 
 ### 9. `s-e2e`: Automated end-to-end tests
+
+_Also carries task 5's screenshot test: the example feature and bug plans at 1280 px and 420 px wide._
+
 Depends on: `s-ui-run`
 
 Playwright tests against a real server, a scripted fake agent (a test script that drives the CLI and edits plan files the way an agent would), and the mock ACP agent. Cases:

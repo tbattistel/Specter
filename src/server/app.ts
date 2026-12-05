@@ -329,7 +329,9 @@ export function createApp(opts: AppOptions): ServerApp {
           }
         }
         for (const e of queue.splice(0)) {
-          await stream.writeSSE({ event: e.type, data: JSON.stringify(e.data), id: String(++seq) });
+          // Per-plan events carry the plan's slug, so the page knows which plan changed.
+          const data = 'slug' in e ? { ...e.data, slug: e.slug } : e.data;
+          await stream.writeSSE({ event: e.type, data: JSON.stringify(data), id: String(++seq) });
         }
       }
       off();
