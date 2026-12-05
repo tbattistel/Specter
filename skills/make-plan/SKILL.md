@@ -21,7 +21,7 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 
 1. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
 2. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
-   - `plan.json`: `version: 1`, `id` = slug, `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
+   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page switches to the plan), `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
    - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
 3. Run `specter validate <slug>` and fix every error before going on.
 4. The start page switches to the plan by itself. If you aren't using your own browser, nothing else is needed; if you opened the start page in your built-in browser, it updates there too.

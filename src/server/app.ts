@@ -102,6 +102,16 @@ export function createApp(opts: AppOptions): ServerApp {
   const webDir = opts.webDir ?? findWebDir();
   const pingMs = opts.pingMs ?? 15_000;
   const app = new Hono();
+  // The built UI is read once and served from memory.
+  const files = new Map<string, Promise<Buffer | undefined>>();
+  const webFile = (abs: string) => {
+    if (!files.has(abs))
+      files.set(
+        abs,
+        readFile(abs).catch(() => undefined),
+      );
+    return files.get(abs)!;
+  };
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -117,15 +127,12 @@ export function createApp(opts: AppOptions): ServerApp {
     const rel = c.req.path.slice(1);
     const file = path.resolve(webDir, rel);
     if (!file.startsWith(path.resolve(webDir, 'assets') + path.sep)) return c.notFound();
-    try {
-      const body = await readFile(file);
-      return c.body(body, 200, {
-        'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
-        'cache-control': 'public, max-age=31536000, immutable',
-      });
-    } catch {
-      return c.notFound();
-    }
+    const body = await webFile(file);
+    if (!body) return c.notFound();
+    return c.body(new Uint8Array(body), 200, {
+      'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
+      'cache-control': 'public, max-age=31536000, immutable',
+    });
   });
 
   app.use('*', async (c, next) => {
@@ -333,10 +340,12 @@ export function createApp(opts: AppOptions): ServerApp {
 
   // ---- pages: the single-page app handles /, /plans/:slug and /start/:draftId
   app.get('*', async (c) => {
-    const html = webDir
-      ? await readFile(path.join(webDir, 'index.html'), 'utf8').catch(() => PLACEHOLDER)
-      : PLACEHOLDER;
-    return c.html(html);
+    const html = webDir ? await webFile(path.join(webDir, 'index.html')) : undefined;
+    // Pages carry the token in their URL, so they must not be cached or sent as a referrer.
+    return c.html(html ? html.toString('utf8') : PLACEHOLDER, 200, {
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+    });
   });
 
   return { app, watcher, close: () => watcher.close() };
