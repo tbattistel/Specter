@@ -14,7 +14,7 @@ export interface Comment {
 }
 
 interface Cursor {
-  /** IDs of comments already returned by `spectator inbox`. */
+  /** IDs of comments already returned by `specter inbox`. */
   read: string[];
 }
 

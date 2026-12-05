@@ -16,12 +16,12 @@ import { tempRepo } from './helpers/tmp.js';
 const root = await tempRepo();
 
 beforeAll(async () => {
-  process.env.SPECTATOR_HOME = await mkdtemp(path.join(tmpdir(), 'spectator-home-'));
-  delete process.env.SPECTATOR_NO_SERVER;
+  process.env.SPECTER_HOME = await mkdtemp(path.join(tmpdir(), 'specter-home-'));
+  delete process.env.SPECTER_NO_SERVER;
 });
 afterAll(async () => {
   await stopServer(root);
-  await rm(process.env.SPECTATOR_HOME!, { recursive: true, force: true, maxRetries: 5 });
+  await rm(process.env.SPECTER_HOME!, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('server lifecycle', () => {

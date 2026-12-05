@@ -19,7 +19,7 @@ async function run(...args: string[]) {
 }
 
 beforeAll(async () => {
-  process.env.SPECTATOR_NO_SERVER = '1';
+  process.env.SPECTER_NO_SERVER = '1';
   for (const ex of ['feature-dark-mode', 'bug-login-crash']) {
     await cp(path.join(examples, ex), path.join(root, '.plans', ex), { recursive: true });
   }
@@ -33,7 +33,7 @@ describe('new + wait', () => {
 
     const timedOut = await run('wait', draftId, '--timeout', '0.2');
     expect(timedOut.code).toBe(EXIT.TIMEOUT);
-    expect(timedOut.out).toMatch(/Run "spectator wait/);
+    expect(timedOut.out).toMatch(/Run "specter wait/);
 
     await submitDraft(root, draftId, {
       type: 'bugfix',

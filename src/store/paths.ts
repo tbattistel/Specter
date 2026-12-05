@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 export const PLANS_DIR = '.plans';
-export const STATE_DIR = '.spectator';
+export const STATE_DIR = '.specter';
 
 /**
  * The repo root: the nearest folder at or above `cwd` that has a `.plans` folder,
@@ -26,7 +26,7 @@ export function plansDir(root: string): string {
   return path.join(root, PLANS_DIR);
 }
 
-/** `.plans/.spectator`: drafts, questions, inbox, progress, runs, transcripts. Gitignored. */
+/** `.plans/.specter`: drafts, questions, inbox, progress, runs, transcripts. Gitignored. */
 export function stateDir(root: string): string {
   return path.join(root, PLANS_DIR, STATE_DIR);
 }
@@ -39,7 +39,7 @@ export function draftFile(root: string, draftId: string): string {
   return path.join(draftsDir(root), `${draftId}.json`);
 }
 
-/** Per-plan state folder: `.plans/.spectator/plans/<slug>/`. */
+/** Per-plan state folder: `.plans/.specter/plans/<slug>/`. */
 export function planStateDir(root: string, slug: string): string {
   return path.join(stateDir(root), 'plans', slug);
 }
@@ -81,6 +81,6 @@ export function resolvePlan(root: string, arg: string): PlanRef {
     }
   }
   throw new Error(
-    `no plan found at "${arg}". Pass a plan slug (e.g. dark-mode) or folder (e.g. .plans/dark-mode); "spectator list" shows the plans.`,
+    `no plan found at "${arg}". Pass a plan slug (e.g. dark-mode) or folder (e.g. .plans/dark-mode); "specter list" shows the plans.`,
   );
 }

@@ -24,13 +24,13 @@ export interface ServerInfo {
   startedAt: string;
 }
 
-/** `~/.spectator`, or `$SPECTATOR_HOME` (used by tests). */
-export function spectatorHome(): string {
-  return process.env.SPECTATOR_HOME || path.join(homedir(), '.spectator');
+/** `~/.specter`, or `$SPECTER_HOME` (used by tests). */
+export function specterHome(): string {
+  return process.env.SPECTER_HOME || path.join(homedir(), '.specter');
 }
 
 /**
- * Server info file for a repo: `~/.spectator/servers/<hash of repo root>.json`.
+ * Server info file for a repo: `~/.specter/servers/<hash of repo root>.json`.
  * One server per repo, so plans in different repos never share or kill each other's server.
  */
 export function serverInfoFile(root: string): string {
@@ -38,7 +38,7 @@ export function serverInfoFile(root: string): string {
     .update(path.resolve(root).toLowerCase())
     .digest('hex')
     .slice(0, 16);
-  return path.join(spectatorHome(), 'servers', `${key}.json`);
+  return path.join(specterHome(), 'servers', `${key}.json`);
 }
 
 export function readServerInfo(root: string): Promise<ServerInfo | undefined> {
@@ -189,7 +189,7 @@ async function startServer(root: string, timeoutMs: number): Promise<EnsureResul
   });
   child.unref();
   const pid = child.pid;
-  if (pid === undefined) throw new Error('could not start the spectator server');
+  if (pid === undefined) throw new Error('could not start the specter server');
 
   const info = await poll(
     async () => {
@@ -200,7 +200,7 @@ async function startServer(root: string, timeoutMs: number): Promise<EnsureResul
   );
   if (!info) {
     throw new Error(
-      `the spectator server (pid ${pid}) did not start within ${timeoutMs / 1000} seconds`,
+      `the specter server (pid ${pid}) did not start within ${timeoutMs / 1000} seconds`,
     );
   }
   return { info, reused: false };

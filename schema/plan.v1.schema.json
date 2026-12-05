@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/tbattistel/Spectator/schema/plan.v1.schema.json",
-  "title": "Spectator plan (plan.json, version 1)",
+  "$id": "https://github.com/tbattistel/Specter/schema/plan.v1.schema.json",
+  "title": "Specter plan (plan.json, version 1)",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "id", "type", "title", "status", "interview", "tasks"],

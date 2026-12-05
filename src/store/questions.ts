@@ -19,7 +19,7 @@ export interface Question {
   askedAt: string;
   answer?: string;
   respondedAt?: string;
-  /** True once `spectator ask` has returned the response to the agent. */
+  /** True once `specter ask` has returned the response to the agent. */
   delivered: boolean;
 }
 

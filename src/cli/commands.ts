@@ -64,9 +64,9 @@ function out(ctx: CommandContext, value: unknown, text: () => string) {
   ctx.io.out(ctx.json ? JSON.stringify(value, null, 2) : text());
 }
 
-/** Start (or reuse) the server, unless SPECTATOR_NO_SERVER=1 (tests, CI without a browser). */
+/** Start (or reuse) the server, unless SPECTER_NO_SERVER=1 (tests, CI without a browser). */
 async function serverUrl(r: string): Promise<string | undefined> {
-  if (process.env.SPECTATOR_NO_SERVER === '1') return undefined;
+  if (process.env.SPECTER_NO_SERVER === '1') return undefined;
   return (await ensureServer(r)).info.url;
 }
 
@@ -108,8 +108,8 @@ const newCommand: Command = {
         url ? `Start page: ${url}` : 'Start page: (server not started)',
         `Draft: ${draft.id}`,
         reused
-          ? `This draft was already submitted from the page. Run "spectator wait ${draft.id}" to get the answers.`
-          : `Open the URL, then run "spectator wait ${draft.id}" until the form is submitted.`,
+          ? `This draft was already submitted from the page. Run "specter wait ${draft.id}" to get the answers.`
+          : `Open the URL, then run "specter wait ${draft.id}" until the form is submitted.`,
       ].join('\n'),
     );
     return EXIT.OK;
@@ -129,7 +129,7 @@ const waitCommand: Command = {
         ctx,
         { draftId: id, status: 'timeout' },
         () =>
-          `The start page hasn't been submitted yet. Run "spectator wait ${id}" again to keep waiting.`,
+          `The start page hasn't been submitted yet. Run "specter wait ${id}" again to keep waiting.`,
       );
       return EXIT.TIMEOUT;
     }
@@ -277,7 +277,7 @@ const listCommand: Command = {
             .map((p) =>
               p.valid
                 ? `${p.slug}  ${p.type === 'bugfix' ? 'Bug' : 'Feature'}  ${p.status}  ${p.tasks.succeeded}/${p.tasks.total} tasks  ${p.title}`
-                : `${p.slug}  (invalid: run "spectator validate ${p.path}")`,
+                : `${p.slug}  (invalid: run "specter validate ${p.path}")`,
             )
             .join('\n')
         : 'No plans yet. Run /make-plan in your agent to create one.',
@@ -364,7 +364,7 @@ const serveCommand: Command = {
     out(
       ctx,
       info,
-      () => `Spectator server for ${info.root}\nListening on ${info.url} (pid ${info.pid})`,
+      () => `Specter server for ${info.root}\nListening on ${info.url} (pid ${info.pid})`,
     );
     await new Promise<void>((resolve) => {
       const stop = () => void close().then(resolve);

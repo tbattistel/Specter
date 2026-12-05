@@ -20,9 +20,9 @@ const GLOBAL_OPTIONS = {
 function help(): string {
   const width = Math.max(...Object.values(COMMANDS).map((c) => c.usage.length));
   const lines = Object.values(COMMANDS).map((c) => `  ${c.usage.padEnd(width)}  ${c.summary}`);
-  return `spectator ${VERSION}: Cursor-style planning for any coding agent
+  return `specter ${VERSION}: Cursor-style planning for any coding agent
 
-Usage: spectator <command> [options]
+Usage: specter <command> [options]
 
 Commands:
 ${lines.join('\n')}
@@ -49,7 +49,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
   }
   const command = COMMANDS[first];
   if (!command) {
-    io.err(`spectator: unknown command "${first}". Run "spectator --help" for usage.`);
+    io.err(`specter: unknown command "${first}". Run "specter --help" for usage.`);
     return EXIT.USAGE;
   }
 
@@ -61,12 +61,12 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
       options: { ...GLOBAL_OPTIONS, ...command.options },
     });
   } catch (e) {
-    io.err(`spectator ${first}: ${(e as Error).message}`);
-    io.err(`Usage: spectator ${command.usage}`);
+    io.err(`specter ${first}: ${(e as Error).message}`);
+    io.err(`Usage: specter ${command.usage}`);
     return EXIT.USAGE;
   }
   if (parsed.values.help) {
-    io.out(`Usage: spectator ${command.usage}\n\n${command.summary}`);
+    io.out(`Usage: specter ${command.usage}\n\n${command.summary}`);
     return EXIT.OK;
   }
 
@@ -81,13 +81,13 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
     return await command.run(ctx);
   } catch (e) {
     if (e instanceof UsageError) {
-      io.err(`spectator ${first}: ${e.message}`);
-      io.err(`Usage: spectator ${command.usage}`);
+      io.err(`specter ${first}: ${e.message}`);
+      io.err(`Usage: specter ${command.usage}`);
       return EXIT.USAGE;
     }
     const message = (e as Error).message;
     if (ctx.json) io.out(JSON.stringify({ ok: false, error: message }));
-    io.err(`spectator ${first}: ${message}`);
+    io.err(`specter ${first}: ${message}`);
     return EXIT.FAILED;
   }
 }

@@ -12,7 +12,7 @@ async function run(...args: string[]) {
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-describe('spectator CLI', () => {
+describe('specter CLI', () => {
   it('--version prints the package version', async () => {
     expect(await run('--version')).toEqual({ code: EXIT.OK, out: pkg.version, err: '' });
     expect((await run('-v', '--json')).out).toBe(JSON.stringify({ version: pkg.version }));

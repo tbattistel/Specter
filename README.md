@@ -1,4 +1,4 @@
-# Spectator
+# Specter
 
 Cursor-style planning for any agent setup.
 
@@ -22,27 +22,27 @@ Each plan is stored in its own folder:
 
 ## Install (planned)
 
-Spectator will ship through **GitHub Releases** as a standalone `spectator` binary per platform. No Node or Python needed.
+Specter will ship through **GitHub Releases** as a standalone `specter` binary per platform. No Node or Python needed.
 
 macOS / Linux / WSL:
 
 ```bash
-curl -fsSL https://github.com/tbattistel/Spectator/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/tbattistel/Specter/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/tbattistel/Spectator/releases/latest/download/install.ps1 | iex
+irm https://github.com/tbattistel/Specter/releases/latest/download/install.ps1 | iex
 ```
 
-The script downloads the right binary, checks its checksum, puts it on your PATH and installs the skills for the agents it finds. Run it again, or run `spectator update`, to upgrade. PyPI (`uv tool install`) and npm may come later.
+The script downloads the right binary, checks its checksum, puts it on your PATH and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade. PyPI (`uv tool install`) and npm may come later.
 
 ## Status (2026-12-05)
 
-**Tasks 1–2 are done:** scaffold and CI, the plan format with its loader and validator, the state store, and the `spectator` CLI (`new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`). See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
+**Tasks 1–2 are done:** scaffold and CI, the plan format with its loader and validator, the state store, and the `specter` CLI (`new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`). See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
 
-- The v1 build plan is in [`.plans/spectator-v1.md`](.plans/spectator-v1.md). Building is under way.
+- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way.
 - The plan now covers the agent-driven flow above, the one-page start form, Kiro-style specs, live updates, the folder-per-plan format and the tech stack below.
 - Open items: how each agent opens a URL in its built-in browser; which prompt hooks Cursor and Codex offer for the comment inbox; the command that starts Cursor's CLI in ACP mode.
 
@@ -65,7 +65,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 
 - All ACP code stays in `src/acp`. The protocol is young, so changes to it should touch one module.
 - Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function.
-- Skills call an installed `spectator` binary, not `npx`, to avoid about a second of startup delay.
+- Skills call an installed `specter` binary, not `npx`, to avoid about a second of startup delay.
 
 ## Next steps
 
@@ -76,15 +76,15 @@ Each task is sized to fit in **one agent session of about 300k tokens of context
 | #   | Task                                    | Covers                                                                                                                                                                                                              | Depends on |
 | --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | 1   | **Foundation and plan format**          | Repo scaffold and CI; the plan folder format (schema, markdown conventions), loader and validator; example feature and bug plans                                                                                    | —          |
-| 2   | **State and CLI**                       | State store with atomic writes; `spectator new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`; cross-platform browser launcher, including WSL                                                | 1          |
+| 2   | **State and CLI**                       | State store with atomic writes; `specter new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`; cross-platform browser launcher, including WSL                                                  | 1          |
 | 3   | **Server, live updates and skills**     | Hono server with token and reuse; file watcher → SSE; draft, question, comment and approval endpoints; `/make-plan` (draft, then adaptive questionnaire) and `/open-plan` skills; installer with inbox prompt hooks | 2          |
 | 4   | **UI shell, Plans page and start page** | Svelte app, dark theme, built-in-browser compatibility; Plans list; one-page start form with bug prompts; switches to the plan by itself                                                                            | 3          |
 | 5   | **Plan page**                           | One page: header, overview, requirements or bug analysis, design, tasks; Mermaid diagrams; task flowchart; question cards and comment buttons; live in-place updates with change highlights                         | 4          |
-| 6   | **ACP client**                          | ACP client and agent registry (Codex, Cursor, custom), permission policy, task prompt, `SPECTATOR_RESULT`, transcripts, mock agent                                                                                  | 2          |
+| 6   | **ACP client**                          | ACP client and agent registry (Codex, Cursor, custom), permission policy, task prompt, `SPECTER_RESULT`, transcripts, mock agent                                                                                    | 2          |
 | 7   | **Run queue**                           | Dependency-ordered queue, pause on failure, retry, skip, cancel and resume, survives restarts                                                                                                                       | 3, 6       |
 | 8   | **Run controls UI**                     | Task selection, agent picker, Run button, live status, Retry and Skip, queue bar, transcript drawer                                                                                                                 | 5, 7       |
 | 9   | **End-to-end tests**                    | Playwright: `/make-plan` flow with live interview edits, Make plan button flow, runs, failures, tab and server restarts                                                                                             | 8          |
-| 10  | **Release**                             | Standalone `spectator` binary per platform; one-line install scripts with checksum checks; `spectator update`; tag-triggered GitHub Releases workflow                                                               | 9          |
+| 10  | **Release**                             | Standalone `specter` binary per platform; one-line install scripts with checksum checks; `specter update`; tag-triggered GitHub Releases workflow                                                                   | 9          |
 | 11  | **Smoke tests and docs**                | Real Cursor, Codex and Claude Code in their built-in browsers on Windows, macOS, Linux and WSL, using the release build; README and config docs                                                                     | 10         |
 
 Tasks 1–5 deliver the full planning experience; tasks 6–8 add running tasks from the page. Task 6 can run in parallel with tasks 3–5.

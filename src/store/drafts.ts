@@ -22,9 +22,9 @@ export interface DraftAnswers {
 }
 
 /**
- * - open: created by `spectator new`, waiting for the start page to be submitted
+ * - open: created by `specter new`, waiting for the start page to be submitted
  * - submitted: the form was submitted; waiting for an agent to pick it up
- * - consumed: an agent received the answers (`spectator wait` returned them)
+ * - consumed: an agent received the answers (`specter wait` returned them)
  */
 export type DraftStatus = 'open' | 'submitted' | 'consumed';
 
