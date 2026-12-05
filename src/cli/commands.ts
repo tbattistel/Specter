@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ParseArgsConfig } from 'node:util';
 import { openInBrowser } from '../launch/index.js';
@@ -8,17 +8,21 @@ import {
   isHealthy,
   readServerInfo,
   runServer,
+  serverUrl,
   stopServer,
+  type ServerInfo,
 } from '../server/lifecycle.js';
+import { installSkills, type AgentName } from '../install/index.js';
 import {
   askQuestion,
   createDraft,
   findRoot,
-  getProgress,
+  listPlans,
   plansDir,
   plansWithInbox,
   readInbox,
   resolvePlan,
+  startListening,
   waitForDraft,
   waitForResponse,
   type Comment,
@@ -65,9 +69,24 @@ function out(ctx: CommandContext, value: unknown, text: () => string) {
 }
 
 /** Start (or reuse) the server, unless SPECTER_NO_SERVER=1 (tests, CI without a browser). */
-async function serverUrl(r: string): Promise<string | undefined> {
+async function server(r: string): Promise<ServerInfo | undefined> {
   if (process.env.SPECTER_NO_SERVER === '1') return undefined;
-  return (await ensureServer(r)).info.url;
+  return (await ensureServer(r)).info;
+}
+
+/** Run `fn` while the page shows "Agent is listening" for `target`. */
+async function listeningWhile<T>(
+  r: string,
+  target: Parameters<typeof startListening>[1],
+  ms: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const stop = await startListening(r, target, ms);
+  try {
+    return await fn();
+  } finally {
+    await stop();
+  }
 }
 
 function describeDraft(d: Draft): string {
@@ -101,8 +120,8 @@ const newCommand: Command = {
     const { draft, reused } = await createDraft(r, {
       description: ctx.values.description as string | undefined,
     });
-    const base = await serverUrl(r);
-    const url = base ? `${base}/start/${draft.id}` : undefined;
+    const info = await server(r);
+    const url = info ? serverUrl(info, `/start/${draft.id}`) : undefined;
     out(ctx, { draftId: draft.id, status: draft.status, reused, url, answers: draft.answers }, () =>
       [
         url ? `Start page: ${url}` : 'Start page: (server not started)',
@@ -123,7 +142,8 @@ const waitCommand: Command = {
   async run(ctx) {
     const id = onePositional(ctx, 'draftId');
     const r = root(ctx);
-    const draft = await waitForDraft(r, id, timeoutMs(ctx));
+    const ms = timeoutMs(ctx);
+    const draft = await listeningWhile(r, { kind: 'draft', id }, ms, () => waitForDraft(r, id, ms));
     if (!draft) {
       out(
         ctx,
@@ -156,9 +176,11 @@ const askCommand: Command = {
     const options = (ctx.values.option as string[] | undefined) ?? [];
     if (options.length > 4) throw new UsageError('at most 4 --option values are allowed');
     const ms = timeoutMs(ctx);
-    await serverUrl(r);
+    await server(r);
     const { question, reattached } = await askQuestion(r, plan.slug, { question: text, options });
-    const result = await waitForResponse(r, plan.slug, question.id, ms);
+    const result = await listeningWhile(r, { kind: 'plan', slug: plan.slug }, ms, () =>
+      waitForResponse(r, plan.slug, question.id, ms),
+    );
     if (!result) {
       out(
         ctx,
@@ -188,11 +210,36 @@ const askCommand: Command = {
   },
 };
 
+/**
+ * `inbox --all --hook`: run by the agent's prompt hook before each message. Prints unread
+ * comments as context for the agent, or nothing; never fails, so it can't block a prompt.
+ */
+async function inboxHook(ctx: CommandContext): Promise<number> {
+  try {
+    const r = root(ctx);
+    if (!existsSync(plansDir(r))) return EXIT.OK;
+    const comments: Comment[] = [];
+    for (const slug of await plansWithInbox(r)) comments.push(...(await readInbox(r, slug)));
+    if (comments.length) {
+      ctx.io.out(
+        [
+          'Comments the user left on the Specter plan page since your last turn. Act on them (edit the plan or reply), as if typed in this message:',
+          ...comments.map((c) => `- [${c.plan} › ${c.target}] ${c.text}`),
+        ].join('\n'),
+      );
+    }
+  } catch {
+    // never block the user's prompt
+  }
+  return EXIT.OK;
+}
+
 const inboxCommand: Command = {
   usage: 'inbox <plan|--all> [--peek]',
   summary: 'Print unread comments from the page and mark them read',
-  options: { all: { type: 'boolean' }, peek: { type: 'boolean' } },
+  options: { all: { type: 'boolean' }, peek: { type: 'boolean' }, hook: { type: 'boolean' } },
   async run(ctx) {
+    if (ctx.values.hook) return inboxHook(ctx);
     const r = root(ctx);
     let slugs: string[];
     if (ctx.values.all) {
@@ -212,58 +259,6 @@ const inboxCommand: Command = {
     return EXIT.OK;
   },
 };
-
-interface PlanSummary {
-  slug: string;
-  path: string;
-  valid: boolean;
-  title?: string;
-  type?: string;
-  status?: string;
-  tasks: { total: number; succeeded: number };
-  updatedAt?: string;
-}
-
-async function listPlans(r: string): Promise<PlanSummary[]> {
-  let entries;
-  try {
-    entries = await readdir(plansDir(r), { withFileTypes: true });
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw e;
-  }
-  const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.'));
-  const plans = await Promise.all(
-    dirs.map(async (d): Promise<PlanSummary | undefined> => {
-      const dir = path.join(plansDir(r), d.name);
-      const planJson = path.join(dir, 'plan.json');
-      const mtime = await stat(planJson).then(
-        (s) => s.mtime.toISOString(),
-        () => undefined,
-      );
-      if (!mtime) return undefined;
-      const { plan, ok } = await loadPlan(dir);
-      const progress = await getProgress(r, d.name);
-      const tasks = plan?.json.tasks ?? [];
-      return {
-        slug: d.name,
-        path: path.relative(r, dir).split(path.sep).join('/'),
-        valid: ok,
-        title: plan?.json.title,
-        type: plan?.json.type,
-        status: plan?.json.status,
-        tasks: {
-          total: tasks.length,
-          succeeded: tasks.filter((t) => progress.tasks[t.id]?.status === 'succeeded').length,
-        },
-        updatedAt: plan?.json.updatedAt ?? mtime,
-      };
-    }),
-  );
-  return plans
-    .filter((p): p is PlanSummary => !!p)
-    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-}
 
 const listCommand: Command = {
   usage: 'list',
@@ -287,15 +282,20 @@ const listCommand: Command = {
 };
 
 const openCommand: Command = {
-  usage: 'open [<plan>] [--print-url]',
-  summary: 'Open the Plans page, or one plan, in the browser',
-  options: { 'print-url': { type: 'boolean' } },
+  usage: 'open [<plan> | --draft <draftId>] [--print-url]',
+  summary: 'Open the Plans page, one plan, or a start page in the browser',
+  options: { 'print-url': { type: 'boolean' }, draft: { type: 'string' } },
   async run(ctx) {
     if (ctx.positionals.length > 1) throw new UsageError('expected at most one <plan>');
+    const draftId = ctx.values.draft as string | undefined;
+    if (draftId !== undefined && ctx.positionals.length)
+      throw new UsageError('pass either <plan> or --draft');
+    if (draftId !== undefined && !/^d_[a-z0-9]+$/.test(draftId))
+      throw new UsageError(`"${draftId}" is not a draft ID (they look like d_…)`);
     const r = root(ctx);
     const plan = ctx.positionals[0] ? resolvePlan(r, ctx.positionals[0]) : undefined;
     const { info } = await ensureServer(r);
-    const url = plan ? `${info.url}/plans/${plan.slug}` : `${info.url}/`;
+    const url = serverUrl(info, draftId ? `/start/${draftId}` : plan ? `/plans/${plan.slug}` : '/');
     if (ctx.values['print-url']) {
       out(ctx, { url }, () => url);
       return EXIT.OK;
@@ -388,6 +388,40 @@ const stopCommand: Command = {
   },
 };
 
+const AGENTS: AgentName[] = ['claude', 'cursor', 'codex'];
+
+const installSkillsCommand: Command = {
+  usage: 'install-skills [--claude] [--cursor] [--codex]',
+  summary: 'Install the make-plan and open-plan skills, and the inbox prompt hook',
+  options: {
+    claude: { type: 'boolean' },
+    cursor: { type: 'boolean' },
+    codex: { type: 'boolean' },
+    home: { type: 'string' },
+  },
+  async run(ctx) {
+    if (ctx.positionals.length) throw new UsageError('install-skills takes no arguments');
+    const chosen = AGENTS.filter((a) => ctx.values[a]);
+    const result = await installSkills({
+      agents: chosen.length ? chosen : undefined,
+      home: ctx.values.home as string | undefined,
+    });
+    out(ctx, result, () =>
+      [
+        ...result.agents.map((a) =>
+          [
+            `${a.label}:`,
+            ...a.files.map((f) => `  ${f.status.padEnd(9)} ${f.path}`),
+            ...a.notes.map((n) => `  note: ${n}`),
+          ].join('\n'),
+        ),
+        ...result.notes,
+      ].join('\n'),
+    );
+    return EXIT.OK;
+  },
+};
+
 export const COMMANDS: Record<string, Command> = {
   new: newCommand,
   wait: waitCommand,
@@ -398,6 +432,5 @@ export const COMMANDS: Record<string, Command> = {
   validate: validateCommand,
   serve: serveCommand,
   stop: stopCommand,
+  'install-skills': installSkillsCommand,
 };
-
-export { listPlans };

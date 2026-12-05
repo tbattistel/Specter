@@ -1,20 +1,343 @@
+import { timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Hono } from 'hono';
+import { fileURLToPath } from 'node:url';
+import { Hono, type Context } from 'hono';
+import { streamSSE } from 'hono/streaming';
+import { TASK_ID_PATTERN } from '../plan/validate.js';
+import {
+  addComment,
+  createDraft,
+  DraftError,
+  getDraft,
+  getProgress,
+  getQuestions,
+  listPlans,
+  planDirForSlug,
+  planState,
+  planStateDir,
+  QuestionError,
+  readJson,
+  readJsonl,
+  respondToQuestion,
+  submitDraft,
+  updateJson,
+  type DraftAnswers,
+} from '../store/index.js';
+import { PlanWatcher, unreadCount, type WatchEvent } from '../watch/index.js';
 import { VERSION } from '../version.js';
 
 export interface AppOptions {
   /** Repo root whose `.plans/` this server serves. */
   root: string;
+  /** Every request must carry this token (`?t=` or the `X-Specter-Token` header). */
+  token: string;
+  /** Watcher to use; by default one is created and started. */
+  watcher?: PlanWatcher;
+  /** Folder with the built UI (index.html, assets/). Found automatically by default. */
+  webDir?: string;
+  /** SSE keep-alive interval. */
+  pingMs?: number;
 }
 
+export interface ServerApp {
+  app: Hono;
+  watcher: PlanWatcher;
+  close: () => void;
+}
+
+const DRAFT_ID = /^d_[a-z0-9]+$/;
+const RUN_ID = /^[A-Za-z0-9_-]+$/;
+const APPROVABLE = new Set(['draft', 'interviewing', 'ready-for-review']);
+
+class HttpError extends Error {
+  constructor(
+    readonly status: 400 | 401 | 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function tokenMatches(given: string | undefined, token: string): boolean {
+  if (!given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** The built UI: dist/web next to the compiled server, or the repo's dist/web in development. */
+function findWebDir(): string | undefined {
+  for (const rel of ['../../web', '../../dist/web']) {
+    const dir = fileURLToPath(new URL(rel, import.meta.url));
+    if (existsSync(path.join(dir, 'index.html'))) return dir;
+  }
+  return undefined;
+}
+
+const MIME: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+};
+
+const PLACEHOLDER = `<!doctype html><meta charset="utf-8"><title>Specter</title>
+<body style="font-family:system-ui;background:#111;color:#ddd;padding:2rem">
+<h1>Specter</h1><p>The server is running, but the web UI hasn't been built. Run <code>npm run build</code>.</p>`;
+
 /**
- * The HTTP app. Task 3 (s-server-live) adds the token check, plan, draft, question and
- * comment endpoints, and the SSE stream.
+ * The HTTP app: REST endpoints for plans, drafts, questions, comments, approval,
+ * progress, runs and transcripts; one SSE stream of live changes; and the UI pages.
+ * Everything except static assets needs the per-server token.
  */
-export function createApp({ root }: AppOptions) {
+export function createApp(opts: AppOptions): ServerApp {
+  const { root, token } = opts;
+  const watcher = opts.watcher ?? new PlanWatcher(root);
+  const started = opts.watcher ? Promise.resolve() : watcher.start();
+  const webDir = opts.webDir ?? findWebDir();
+  const pingMs = opts.pingMs ?? 15_000;
   const app = new Hono();
+
+  app.onError((err, c) => {
+    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    if (err instanceof DraftError || err instanceof QuestionError)
+      return c.json({ error: err.message }, 400);
+    if (err instanceof SyntaxError) return c.json({ error: 'request body is not valid JSON' }, 400);
+    return c.json({ error: err.message }, 500);
+  });
+
+  // Built JS/CSS carry no data, and browsers fetch them without the token.
+  app.get('/assets/*', async (c) => {
+    if (!webDir) return c.notFound();
+    const rel = c.req.path.slice(1);
+    const file = path.resolve(webDir, rel);
+    if (!file.startsWith(path.resolve(webDir, 'assets') + path.sep)) return c.notFound();
+    try {
+      const body = await readFile(file);
+      return c.body(body, 200, {
+        'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
+        'cache-control': 'public, max-age=31536000, immutable',
+      });
+    } catch {
+      return c.notFound();
+    }
+  });
+
+  app.use('*', async (c, next) => {
+    const given = c.req.query('t') ?? c.req.header('x-specter-token');
+    if (!tokenMatches(given, token)) {
+      return c.req.path.startsWith('/api/')
+        ? c.json({ error: 'missing or wrong token: use the URL printed by "specter open"' }, 401)
+        : c.html(
+            '<!doctype html><meta charset="utf-8"><title>Specter</title><p>This link is missing its access token. Run <code>specter open</code> to get a working link.</p>',
+            401,
+          );
+    }
+    await started;
+    await next();
+  });
+
   app.get('/api/health', (c) =>
     c.json({ ok: true, version: VERSION, root: path.resolve(root), pid: process.pid }),
   );
-  return app;
+
+  // ---- plans
+  app.get('/api/plans', async (c) => c.json({ plans: await listPlans(root) }));
+
+  const slugOf = (c: Context) => {
+    const slug = c.req.param('slug') ?? '';
+    if (!planDirForSlug(root, slug)) throw new HttpError(404, `no plan "${slug}"`);
+    return slug;
+  };
+  const snapshotOf = async (c: Context) => {
+    const slug = slugOf(c);
+    const snap = await watcher.getPlan(slug);
+    if (!snap) throw new HttpError(404, `no plan "${slug}"`);
+    return snap;
+  };
+
+  app.get('/api/plans/:slug', async (c) => {
+    const snap = await snapshotOf(c);
+    const { slug } = snap;
+    return c.json({
+      ...snap,
+      progress: await getProgress(root, slug),
+      questions: await getQuestions(root, slug),
+      listening: watcher.getListening().plans.includes(slug),
+      unread: await unreadCount(root, slug),
+    });
+  });
+
+  app.post('/api/plans/:slug/approve', async (c) => {
+    const snap = await snapshotOf(c);
+    if (!snap.ok) throw new HttpError(409, 'the plan has validation errors; fix them first');
+    const file = path.join(planDirForSlug(root, snap.slug)!, 'plan.json');
+    const updated = await updateJson<Record<string, unknown>>(file, {}, (json) => {
+      if (!APPROVABLE.has(String(json.status)))
+        throw new HttpError(409, `the plan is already ${String(json.status)}`);
+      return { ...json, status: 'approved', updatedAt: new Date().toISOString() };
+    });
+    await watcher.refresh();
+    return c.json({ status: updated.status });
+  });
+
+  app.get('/api/plans/:slug/progress', async (c) =>
+    c.json(await getProgress(root, (await snapshotOf(c)).slug)),
+  );
+
+  // ---- questions
+  app.get('/api/plans/:slug/questions', async (c) =>
+    c.json(await getQuestions(root, (await snapshotOf(c)).slug)),
+  );
+
+  app.post('/api/plans/:slug/questions/:id', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const body = await c.req.json<{ action?: string; answer?: string }>();
+    const id = c.req.param('id');
+    let question;
+    switch (body.action) {
+      case 'answer':
+        if (typeof body.answer !== 'string') throw new HttpError(400, 'answer is required');
+        question = await respondToQuestion(root, slug, id, {
+          status: 'answered',
+          answer: body.answer,
+        });
+        break;
+      case 'skip':
+        question = await respondToQuestion(root, slug, id, { status: 'skipped' });
+        break;
+      case 'finish':
+        question = await respondToQuestion(root, slug, id, { status: 'finished' });
+        break;
+      default:
+        throw new HttpError(400, 'action must be "answer", "skip" or "finish"');
+    }
+    return c.json({ question });
+  });
+
+  // ---- comments
+  app.post('/api/plans/:slug/comments', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const body = await c.req.json<{ target?: string; text?: string }>();
+    if (typeof body.text !== 'string' || !body.text.trim())
+      throw new HttpError(400, 'text is required');
+    const comment = await addComment(root, slug, { target: body.target, text: body.text });
+    return c.json({ comment, listening: watcher.getListening().plans.includes(slug) }, 201);
+  });
+
+  // ---- runs and transcripts (written by the runner, task 7)
+  app.get('/api/plans/:slug/runs', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const dir = path.join(planStateDir(root, slug), 'runs');
+    const names = await readdir(dir).catch(() => [] as string[]);
+    const runs = await Promise.all(
+      names.filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(dir, n), null)),
+    );
+    return c.json({ runs: runs.filter(Boolean) });
+  });
+
+  app.get('/api/plans/:slug/runs/:runId', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const runId = c.req.param('runId');
+    if (!RUN_ID.test(runId)) throw new HttpError(404, `no run "${runId}"`);
+    const run = await readJson(planState.run(root, slug, runId), null);
+    if (!run) throw new HttpError(404, `no run "${runId}"`);
+    return c.json(run);
+  });
+
+  app.get('/api/plans/:slug/transcripts/:taskId/:attempt', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const taskId = c.req.param('taskId');
+    const attempt = Number(c.req.param('attempt'));
+    if (!TASK_ID_PATTERN.test(taskId) || !Number.isInteger(attempt) || attempt < 1)
+      throw new HttpError(404, 'no such transcript');
+    return c.json({
+      events: await readJsonl(planState.transcript(root, slug, taskId, attempt)),
+    });
+  });
+
+  // ---- drafts (start page)
+  app.post('/api/drafts', async (c) => {
+    const body = await c.req.json<{ description?: string }>().catch(() => ({}));
+    const { draft, reused } = await createDraft(root, {
+      description: (body as { description?: string }).description,
+    });
+    return c.json({ draft, reused }, 201);
+  });
+
+  const draftOf = async (c: Context) => {
+    const id = c.req.param('id') ?? '';
+    const draft = DRAFT_ID.test(id) ? await getDraft(root, id) : undefined;
+    if (!draft) throw new HttpError(404, `no draft "${id}"`);
+    return draft;
+  };
+
+  app.get('/api/drafts/:id', async (c) => {
+    const draft = await draftOf(c);
+    return c.json({ draft, listening: watcher.getListening().drafts.includes(draft.id) });
+  });
+
+  app.post('/api/drafts/:id/submit', async (c) => {
+    const draft = await draftOf(c);
+    const body = await c.req.json<{ answers?: DraftAnswers }>();
+    if (!body.answers || typeof body.answers !== 'object')
+      throw new HttpError(400, 'answers are required');
+    const saved = await submitDraft(root, draft.id, body.answers);
+    return c.json({ draft: saved, listening: watcher.getListening().drafts.includes(draft.id) });
+  });
+
+  // ---- live updates
+  app.get('/api/events', (c) =>
+    streamSSE(c, async (stream) => {
+      let seq = 0;
+      const queue: WatchEvent[] = [];
+      let wake: (() => void) | undefined;
+      const off = watcher.subscribe((e) => {
+        queue.push(e);
+        wake?.();
+      });
+      stream.onAbort(() => {
+        off();
+        wake?.();
+      });
+      await stream.writeSSE({
+        event: 'hello',
+        data: JSON.stringify({ version: VERSION, listening: watcher.getListening() }),
+      });
+      while (!stream.aborted) {
+        if (!queue.length) {
+          await new Promise<void>((r) => {
+            wake = r;
+            setTimeout(r, pingMs).unref();
+          });
+          wake = undefined;
+          if (!queue.length && !stream.aborted) {
+            await stream.writeSSE({ event: 'ping', data: '{}' });
+            continue;
+          }
+        }
+        for (const e of queue.splice(0)) {
+          await stream.writeSSE({ event: e.type, data: JSON.stringify(e.data), id: String(++seq) });
+        }
+      }
+      off();
+    }),
+  );
+
+  app.all('/api/*', (c) => c.json({ error: `no endpoint ${c.req.method} ${c.req.path}` }, 404));
+
+  // ---- pages: the single-page app handles /, /plans/:slug and /start/:draftId
+  app.get('*', async (c) => {
+    const html = webDir
+      ? await readFile(path.join(webDir, 'index.html'), 'utf8').catch(() => PLACEHOLDER)
+      : PLACEHOLDER;
+    return c.html(html);
+  });
+
+  return { app, watcher, close: () => watcher.close() };
 }
