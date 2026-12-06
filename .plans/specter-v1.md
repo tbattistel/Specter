@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–2 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–2 and 6 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -251,13 +251,13 @@ Depends on: `s-ui-start`
 Depends on: `s-state-cli`
 
 - An ACP client over stdio, built on the official TypeScript SDK. All ACP code stays in `src/acp`.
-- Agents configured in `~/.specter/config.json` and `.plans/specter.config.json`. Codex (via `codex-acp`) and Cursor (via the Cursor CLI's ACP mode) are built in; **verify Cursor's exact command in this task**. Custom agents are `{command, args, env}`.
+- Agents configured in `~/.specter/config.json` and `.plans/specter.config.json`. Codex (via `codex-acp`) and Cursor (via the Cursor CLI's ACP mode) are built in; verified: Cursor's ACP mode is `agent acp` (cursor.com/docs/cli/acp). Custom agents are `{command, args, env}`.
 - Each task gets a fresh agent process and session in the repo root, with a configurable permission policy.
 - The prompt contains the plan's overview, the relevant requirements and design, the task, its acceptance criteria and the `SPECTER_RESULT` rule.
 - A mock ACP agent can be scripted to succeed, report failure, omit the result line, crash or hang.
 
-- [ ] Against the mock agent, all five outcomes are classified correctly
-- [ ] Every session update is appended to the task's transcript JSONL
+- [x] Against the mock agent, all five outcomes are classified correctly
+- [x] Every session update is appended to the task's transcript JSONL
 
 ### 7. `s-runner`: Run queue
 Depends on: `s-acp`, `s-server-live`
@@ -323,6 +323,6 @@ Depends on: `s-release`
 ## Open items
 
 - Confirm how each agent opens a URL in its built-in browser (Cursor, Codex, Claude Code), in `s-smoke-docs` and earlier if possible.
-- Confirm the command that starts Cursor's CLI in ACP mode (in `s-acp`).
+- ~~Confirm the command that starts Cursor's CLI in ACP mode~~: confirmed in `s-acp`: `agent acp` (older installs: `cursor-agent acp`).
 - Confirm which prompt hooks Cursor and Codex offer for delivering inbox comments (in `s-server-live`).
 - ~~Confirm Kiro's bugfix-spec structure~~: confirmed in `s-foundation` (headings and WHEN … THEN templates match; Specter adds C/E/U IDs). See docs/plan-format.md.

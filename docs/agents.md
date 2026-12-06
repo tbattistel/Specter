@@ -1,0 +1,58 @@
+# Agents (ACP)
+
+Specter runs approved tasks with coding agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), on stdio. Each task gets a fresh agent process and session in the repo root. All ACP code is in `src/acp`.
+
+## Built-in agents
+
+| Name | Command | Notes |
+|---|---|---|
+| `codex` | `codex-acp` | Zed's adapter: `npm i -g @zed-industries/codex-acp` |
+| `cursor` | `agent acp` | Cursor CLI's ACP mode. If your install names the binary `cursor-agent`, override `command`. |
+
+## Config
+
+Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins; agents merge field by field):
+
+```json
+{
+  "defaultAgent": "codex",
+  "permissions": "allow",
+  "timeoutSeconds": 3600,
+  "agents": {
+    "cursor": { "command": "cursor-agent" },
+    "my-agent": {
+      "command": "my-agent",
+      "args": ["--acp"],
+      "env": { "MY_AGENT_MODEL": "fast" },
+      "permissions": { "allow": ["read", "edit", "search", "execute"], "default": "reject" }
+    }
+  }
+}
+```
+
+**Permissions** answer the agent's `session/request_permission` calls, since nobody is watching a run: `"allow"` (default), `"reject"`, or `{ "allow": [kinds], "reject": [kinds], "default": "allow" | "reject" }` with ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). One-time options are preferred over "always" ones.
+
+## Result rule
+
+The prompt holds the plan overview, the requirements (or bug analysis) the task covers, the design, the task and its acceptance criteria. The agent must end its last message with:
+
+```
+SPECTER_RESULT {"status":"success","summary":"..."}
+```
+
+| Outcome | When |
+|---|---|
+| `succeeded` | stopReason `end_turn` and the last line reports `success` |
+| `failed` | the last line reports `failure`, or another stopReason |
+| `no-result` | `end_turn` without a valid result line |
+| `crashed` | the process failed to start, exited or broke the connection |
+| `timed-out` | no end of turn before the timeout; `session/cancel`, then the process is killed |
+| `cancelled` | stopped by the caller |
+
+## Transcripts
+
+Every event is appended to `.plans/.specter/plans/<slug>/transcripts/<taskId>/<attempt>.jsonl`: `start` (with the prompt), `session`, each `update` (`session/update` payload), `permission` decisions, `stderr`, `stop` and `end`.
+
+## Testing
+
+`test/mock-acp-agent.mjs` is a scriptable ACP agent; set `MOCK_ACP_SCENARIO` to `success`, `failure`, `no-result`, `crash`, `hang` or `cancel`.
