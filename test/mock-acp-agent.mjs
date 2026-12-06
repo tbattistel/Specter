@@ -8,10 +8,22 @@
 //   cancel     wait for session/cancel, then stop with stopReason "cancelled"
 // Every turn first streams a message, a tool call and a permission request (kind "edit").
 // MOCK_ACP_DELAY_MS adds a pause before the result (default 0).
+// MOCK_ACP_SCRIPT names a JSON file {"<taskId>": "<scenario>"}, re-read on every prompt,
+// that overrides the scenario for the task named in the prompt ("## Your task: <id>:").
+import { readFileSync } from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
-const scenario = process.env.MOCK_ACP_SCENARIO ?? 'success';
+const defaultScenario = process.env.MOCK_ACP_SCENARIO ?? 'success';
+
+function scenarioFor(prompt) {
+  const file = process.env.MOCK_ACP_SCRIPT;
+  if (!file) return defaultScenario;
+  const text = prompt.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  const taskId = /## Your task: ([^:\s]+):/.exec(text)?.[1];
+  const script = JSON.parse(readFileSync(file, 'utf8'));
+  return (taskId && script[taskId]) ?? defaultScenario;
+}
 const delay = Number(process.env.MOCK_ACP_DELAY_MS ?? 0);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cancelled = new Map();
@@ -28,6 +40,7 @@ const app = agent({ name: 'mock-acp-agent' })
   })
   .onRequest(methods.agent.session.prompt, async ({ params, client }) => {
     const { sessionId } = params;
+    const scenario = scenarioFor(params.prompt);
     const update = (u) => client.notify(methods.client.session.update, { sessionId, update: u });
     const say = (text) =>
       update({

@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–3 and 6 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–3, 6 and 7 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -266,8 +266,10 @@ Depends on: `s-acp`, `s-server-live`
 
 The server owns the queue: it orders the selected task IDs by dependencies and runs them one at a time. On failure it pauses and keeps the rest; retry, skip, cancel and resume are REST endpoints. Queue state is saved, so after a server restart an interrupted run is reported as failed, not lost. Progress goes out over SSE.
 
-- [ ] In a batch of 3 where task 2 fails: task 1 succeeds, task 2 fails, task 3 stays pending; retrying task 2 continues to task 3
-- [ ] Closing every browser tab during a run has no effect on the run
+- [x] In a batch of 3 where task 2 fails: task 1 succeeds, task 2 fails, task 3 stays pending; retrying task 2 continues to task 3
+- [x] Closing every browser tab during a run has no effect on the run
+
+Built notes: `src/runner` holds the queue; one running run per plan (starting a new run cancels a paused one). Endpoints: `GET /api/agents`, `POST /api/plans/:slug/runs {taskIds, agent?}`, `POST …/runs/:runId/{retry,skip,cancel,resume}` (`retry` and `skip` take `{taskId}`). SSE adds `run` (the run record) and `transcript` (one entry of the running task) events. Starting a run moves an approved plan to In progress; it becomes Done when every task has succeeded or been skipped.
 
 ### 8. `s-ui-run`: Run controls on the plan page
 Depends on: `s-plan-page`, `s-runner`

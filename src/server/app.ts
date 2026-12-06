@@ -1,11 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { listAgents, loadConfig } from '../acp/index.js';
 import { TASK_ID_PATTERN } from '../plan/validate.js';
+import { RunError, Runner, type ExecuteTask } from '../runner/index.js';
 import {
   addComment,
   createDraft,
@@ -16,9 +18,7 @@ import {
   listPlans,
   planDirForSlug,
   planState,
-  planStateDir,
   QuestionError,
-  readJson,
   readJsonl,
   respondToQuestion,
   submitDraft,
@@ -39,11 +39,16 @@ export interface AppOptions {
   webDir?: string;
   /** SSE keep-alive interval. */
   pingMs?: number;
+  /** How the runner runs one task; by default a fresh ACP agent session. */
+  execute?: ExecuteTask;
+  /** Folder holding `.specter/config.json`; defaults to the user's home. */
+  home?: string;
 }
 
 export interface ServerApp {
   app: Hono;
   watcher: PlanWatcher;
+  runner: Runner;
   close: () => void;
 }
 
@@ -98,13 +103,20 @@ const PLACEHOLDER = `<!doctype html><meta charset="utf-8"><title>Specter</title>
 export function createApp(opts: AppOptions): ServerApp {
   const { root, token } = opts;
   const watcher = opts.watcher ?? new PlanWatcher(root);
-  const started = opts.watcher ? Promise.resolve() : watcher.start();
+  const runner = new Runner({
+    root,
+    execute: opts.execute,
+    home: opts.home,
+    onEvent: (e) => watcher.publish(e),
+  });
+  const started = Promise.all([opts.watcher ? undefined : watcher.start(), runner.start()]);
   const webDir = opts.webDir ?? findWebDir();
   const pingMs = opts.pingMs ?? 15_000;
   const app = new Hono();
 
   app.onError((err, c) => {
-    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    if (err instanceof HttpError || err instanceof RunError)
+      return c.json({ error: err.message }, err.status);
     if (err instanceof DraftError || err instanceof QuestionError)
       return c.json({ error: err.message }, 400);
     if (err instanceof SyntaxError) return c.json({ error: 'request body is not valid JSON' }, 400);
@@ -230,24 +242,64 @@ export function createApp(opts: AppOptions): ServerApp {
     return c.json({ comment, listening: watcher.getListening().plans.includes(slug) }, 201);
   });
 
-  // ---- runs and transcripts (written by the runner, task 7)
+  // ---- agents, runs and transcripts
+  app.get('/api/agents', async (c) => {
+    const config = await loadConfig(root, { home: opts.home });
+    const agents = listAgents(config).map(({ name, label, builtIn }) => ({ name, label, builtIn }));
+    return c.json({ agents, defaultAgent: config.defaultAgent ?? agents[0]?.name });
+  });
+
   app.get('/api/plans/:slug/runs', async (c) => {
     const { slug } = await snapshotOf(c);
-    const dir = path.join(planStateDir(root, slug), 'runs');
-    const names = await readdir(dir).catch(() => [] as string[]);
-    const runs = await Promise.all(
-      names.filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(dir, n), null)),
-    );
-    return c.json({ runs: runs.filter(Boolean) });
+    return c.json({ runs: await runner.listRuns(slug) });
   });
+
+  app.post('/api/plans/:slug/runs', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const body = await c.req.json<{ taskIds?: unknown; agent?: unknown }>();
+    if (!Array.isArray(body.taskIds) || !body.taskIds.every((t) => typeof t === 'string'))
+      throw new HttpError(400, 'taskIds must be a list of task IDs');
+    if (body.agent !== undefined && typeof body.agent !== 'string')
+      throw new HttpError(400, 'agent must be a string');
+    const run = await runner.startRun(slug, { taskIds: body.taskIds, agent: body.agent });
+    return c.json({ run }, 201);
+  });
+
+  const runIdOf = (c: Context) => {
+    const runId = c.req.param('runId') ?? '';
+    if (!RUN_ID.test(runId)) throw new HttpError(404, `no run "${runId}"`);
+    return runId;
+  };
 
   app.get('/api/plans/:slug/runs/:runId', async (c) => {
     const { slug } = await snapshotOf(c);
-    const runId = c.req.param('runId');
-    if (!RUN_ID.test(runId)) throw new HttpError(404, `no run "${runId}"`);
-    const run = await readJson(planState.run(root, slug, runId), null);
-    if (!run) throw new HttpError(404, `no run "${runId}"`);
-    return c.json(run);
+    return c.json(await runner.getRun(slug, runIdOf(c)));
+  });
+
+  app.post('/api/plans/:slug/runs/:runId/:action', async (c) => {
+    const { slug } = await snapshotOf(c);
+    const runId = runIdOf(c);
+    const body = await c.req.json<{ taskId?: unknown }>().catch(() => ({}) as { taskId?: unknown });
+    const taskId = typeof body.taskId === 'string' ? body.taskId : undefined;
+    let run;
+    switch (c.req.param('action')) {
+      case 'retry':
+        run = await runner.retry(slug, runId, taskId);
+        break;
+      case 'skip':
+        if (!taskId) throw new HttpError(400, 'taskId is required');
+        run = await runner.skip(slug, runId, taskId);
+        break;
+      case 'cancel':
+        run = await runner.cancel(slug, runId);
+        break;
+      case 'resume':
+        run = await runner.resume(slug, runId);
+        break;
+      default:
+        throw new HttpError(404, `no run action "${c.req.param('action')}"`);
+    }
+    return c.json({ run });
   });
 
   app.get('/api/plans/:slug/transcripts/:taskId/:attempt', async (c) => {
@@ -339,5 +391,13 @@ export function createApp(opts: AppOptions): ServerApp {
     return c.html(html);
   });
 
-  return { app, watcher, close: () => watcher.close() };
+  return {
+    app,
+    watcher,
+    runner,
+    close: () => {
+      runner.close();
+      watcher.close();
+    },
+  };
 }

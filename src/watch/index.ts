@@ -52,6 +52,14 @@ export type WatchEvent =
   | { type: 'inbox'; slug: string; data: { unread: number } }
   | { type: 'progress'; slug: string; data: Progress }
   | { type: 'runs'; slug: string; data: { slug: string } }
+  /** A run's queue state changed (published by the runner, not the file watcher). */
+  | { type: 'run'; slug: string; data: unknown }
+  /** One new transcript entry of a running task (published by the runner). */
+  | {
+      type: 'transcript';
+      slug: string;
+      data: { slug: string; runId: string; taskId: string; attempt: number; entry: unknown };
+    }
   | { type: 'draft'; data: Draft }
   | { type: 'listening'; data: Listening };
 
@@ -117,6 +125,11 @@ export class PlanWatcher {
   subscribe(fn: (e: WatchEvent) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** Send an event to every subscriber (used by the runner for run and transcript events). */
+  publish(e: WatchEvent): void {
+    this.emit(e);
   }
 
   getListening(): Listening {

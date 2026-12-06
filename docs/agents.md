@@ -56,3 +56,18 @@ Every event is appended to `.plans/.specter/plans/<slug>/transcripts/<taskId>/<a
 ## Testing
 
 `test/mock-acp-agent.mjs` is a scriptable ACP agent; set `MOCK_ACP_SCENARIO` to `success`, `failure`, `no-result`, `crash`, `hang` or `cancel`.
+
+## Run queue
+
+The server's runner (`src/runner`) runs the selected tasks one at a time in dependency order. A failed task pauses the run and leaves the rest pending. The queue lives in `.plans/.specter/plans/<slug>/runs/<runId>.json`; after a server restart, a task that was running is reported as failed and the run is paused.
+
+| Endpoint                                              | Does                                         |
+| ----------------------------------------------------- | -------------------------------------------- |
+| `GET /api/agents`                                     | Agents for the picker, and the default       |
+| `POST /api/plans/:slug/runs` `{taskIds, agent?}`      | Start a run (the plan must be approved)      |
+| `POST /api/plans/:slug/runs/:runId/retry` `{taskId?}` | Retry a failed task and continue             |
+| `POST /api/plans/:slug/runs/:runId/skip` `{taskId}`   | Skip a failed or pending task                |
+| `POST /api/plans/:slug/runs/:runId/cancel`            | Stop the agent; remaining tasks stay pending |
+| `POST /api/plans/:slug/runs/:runId/resume`            | Continue, retrying failed tasks              |
+
+The SSE stream sends `run` events with the run record and `transcript` events with each new transcript entry.
