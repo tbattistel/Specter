@@ -14,17 +14,18 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 ## 1. Start page
 
 1. Run `specter new --description "<text after /make-plan>"` (leave out `--description` if there was none). It prints the start page URL and a draft ID. If it says the draft was already submitted, skip to step 3.
-2. Open the URL in your own built-in browser if you have one; otherwise run `specter open --draft <draftId>` to open it in the default browser. Say one line: "Fill in the start page, then click Submit."
-3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the description, the user's **involvement** (`all`, `key` or `delegate`), the question limit N, and for bugs the answers to the bug prompts.
+2. Open the URL in your own built-in browser if you have one; otherwise run `specter open --draft <draftId>` to open it in the default browser. Say one line: "Fill in the start page, then click Start Plan."
+3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the title, the requirements, the user's **involvement** (`all`, `key` or `delegate`) and the question limit N.
+4. The requirements may be an issue key or link instead of text. Look it up with the tools you have (for example `gh issue view <n>`, or an issue-tracker MCP server). If you can't, ask the user to paste it in chat.
 
 ## 2. First draft
 
 1. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
 2. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
-   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page switches to the plan), `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0, or when involvement is `delegate` and nothing blocks you), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
+   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page shows the plan), `type`, `title` (the user's title), a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0, or when involvement is `delegate` and nothing blocks you), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
    - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
 3. Run `specter validate <slug>` and fix every error before going on.
-4. The start page switches to the plan by itself. If you aren't using your own browser, nothing else is needed; if you opened the start page in your built-in browser, it updates there too.
+4. The start page's Design and Tasks tabs fill in by themselves as you write the files, wherever the page is open.
 
 ## 3. Interview (up to N questions)
 

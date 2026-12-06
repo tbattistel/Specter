@@ -50,29 +50,24 @@ sequenceDiagram
 | You type | What happens |
 |---|---|
 | `/make-plan` | Opens the start page with everything empty. |
-| `/make-plan add dark mode to settings` | Opens the start page with Description filled in, so you usually only set Involvement. |
-| **Make plan** button in the app | Opens the start page. After you submit, the page shows "Run `/make-plan` in your agent to continue" with a copy button. `/make-plan` with no text picks up the waiting draft. |
+| `/make-plan add dark mode to settings` | Opens the start page with Requirements filled in, so you usually only add a title. |
+| **Make plan** button in the app | Opens the start page. After you click Start Plan, the page shows "Run `/make-plan` in your agent to continue" with a copy button. `/make-plan` with no text picks up the waiting draft. |
 
-**The start page** fits all input on one page:
+**The start page** keeps all input in the top quarter of the screen:
 
-- **Type:** Feature or Bug. Guessed from the description; one click to change.
-- **Description:** what you want. Placeholder prompts: what to build, who it's for, what "done" looks like.
-- **Involvement:** how many design decisions you want to make yourself:
-  - *I want to make all the design decisions*: the agent asks about every choice with real alternatives.
-  - *I want to make the key design decisions* (default): it asks about scope, architecture and UX, and decides the details.
-  - *I want to delegate the design decisions*: it decides everything and asks only when it's stuck.
-- **Question limit:** an upper bound on questions, 0–20 (default 10; 0 skips the interview). It's a guideline: the agent stops sooner when nothing important is left to ask.
-- **Bug prompts** (shown when Type is Bug; all optional):
-  - *What's happening?* (current behavior, error messages)
-  - *What should happen instead?* (expected behavior)
-  - *What must keep working?* (unchanged behavior, so the fix doesn't regress it)
-  - *How do you reproduce it?* (steps, inputs, logs)
-  - *Where have you seen it?* (OS, browser, version, branch)
+- **Title:** the plan's title. No template text.
+- **Requirements:** placeholder "Provide an issue key/link or write requirements yourself". The agent looks up an issue key or link with the tools it has (for example `gh issue view`), or asks you to paste it.
+- A one-line footer under the Requirements box, with hover tooltips for the details:
+  - **Type:** Feature or Bug, guessed from the requirements; one click to change.
+  - **Design Involvement:** *Ask me everything* (you make all the design decisions), *Big calls only* (default: you make the key ones, such as scope, architecture and UX; the agent decides the details) or *You decide* (the agent decides and asks only when it's stuck).
+  - **Max questions:** an upper bound, 0–20 (default 10; 0 skips the interview). A guideline: the agent stops sooner when nothing important is left to ask.
+  - **Start Plan** button.
+- Below that, **Design** and **Tasks** tabs. They're empty until you click Start Plan, then fill in live as the agent writes the plan. The question card appears above them during the interview.
 
 ### The first draft, then the interview
 
-1. After you submit, the agent reads the repo and writes a **first draft of all three spec sections at once**. The page switches from the start page to the plan automatically.
-2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the plan page**: up to N questions, one at a time, on the decisions your Involvement says you want to make. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
+1. After you click Start Plan, the agent reads the repo and writes a **first draft of all three spec sections at once**. The Design and Tasks tabs on the start page fill in as it writes, with a link to the full plan page.
+2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the page**: up to N questions, one at a time, on the decisions your Involvement says you want to make. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
 3. After each answer, the agent edits the spec and then writes **the next logical question based on your answer and the updated plan**. Questions target the biggest remaining gaps or risks. Most of the plan's detail comes from the interview.
 4. While the agent works, the card shows "Thinking about your answer…". The page shows "Question 3 of up to 8" and briefly highlights each section that changed.
 5. The card also has **Skip** (the agent picks a different question) and **Finish early** (ends the interview).
@@ -228,11 +223,11 @@ Depends on: `s-server-live`
 - Dark theme from CSS variables, with a colourful status palette. Fonts and assets bundled; no CDN.
 - Works in Cursor's, Codex's and Claude Code's built-in browsers: no pop-ups, no new windows, no service workers, no cookie or local-storage dependence, and no horizontal scrolling at 420 px wide.
 - **Plans page:** title, type badge, status, task progress, last update, and a **Make plan** button.
-- **Start page:** Type, Description, Involvement, Question limit, and the bug prompts when Type is Bug, all on one page with guiding placeholder text. Submitting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
-- When the agent writes the first draft, the Start page switches to the Plan page by itself.
+- **Start page:** Title, Requirements, and a footer with Type, Design Involvement, Max questions and Start Plan, all in the top quarter of the screen; Design and Tasks tabs below. Starting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
+- When the agent writes the first draft, the Design and Tasks tabs fill in live, with a link to the full plan page.
 
 - [x] Works with no network connection
-- [x] The Start page fits on one screen at 1280×800 for a bug plan, and works at 420 px wide
+- [x] The Start page's form takes at most a quarter of the screen at 1280×800, and works at 420 px wide
 - [x] Submitting the form while `specter wait` is running returns the exact answers to the CLI
 - [x] The app's JavaScript bundle (excluding lazily loaded chunks) is under 150 KB gzipped
 

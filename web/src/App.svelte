@@ -20,7 +20,7 @@
   </span>
 </header>
 
-<main class:wide={router.route.page === 'plan'}>
+<main class:wide={router.route.page === 'plan' || router.route.page === 'start'}>
   {#if !token}
     <div class="error-box">
       This link has no access token. Run <code>specter open</code> in your terminal or agent to get a

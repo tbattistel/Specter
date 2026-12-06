@@ -27,7 +27,7 @@ Schema: [`schema/plan.v1.schema.json`](../schema/plan.v1.schema.json).
 | `interview`              | `{ asked, total }`                                                                       | Required. `total` is the question limit from the start page (0–20), an upper bound: the interview can end with `asked` below it. |
 | `tasks`                  | array                                                                                    | Required. See below.                                                                                                             |
 | `createdAt`, `updatedAt` | ISO 8601 string                                                                          | Optional.                                                                                                                        |
-| `draftId`                | string                                                                                   | The start-page draft (`d_…`) the plan came from. The start page uses it to switch to the plan.                                   |
+| `draftId`                | string                                                                                   | The start-page draft (`d_…`) the plan came from. The start page uses it to show the plan.                                        |
 | `kind`, `parentId`       | —                                                                                        | Reserved for projects. `kind: "project"` is rejected in v1.                                                                      |
 
 Each task:

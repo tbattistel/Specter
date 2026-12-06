@@ -100,10 +100,11 @@ function describeDraft(d: Draft): string {
   const a = d.answers;
   if (!a) return '';
   const lines = [
+    `Title: ${a.title}`,
+    `Requirements (written out, or an issue key or link to look up):\n${a.requirements}`,
     `Type: ${a.type}`,
     `Involvement: ${a.involvement} (${INVOLVEMENT_TEXT[a.involvement]})`,
     `Question limit: ${a.maxQuestions} (a guideline: ask fewer when nothing important is left)`,
-    `Description:\n${a.description}`,
   ];
   const labels: Record<string, string> = {
     current: "What's happening",

@@ -166,7 +166,8 @@ describe('drafts API', () => {
     ).toBe(false);
     const answers = {
       type: 'bugfix',
-      description: 'Crash',
+      title: 'Crash',
+      requirements: 'Crash',
       involvement: 'key',
       maxQuestions: 2,
       bug: { current: 'boom' },
@@ -255,7 +256,13 @@ describe('live updates', () => {
     );
     await sleep(100);
     await post(`/api/drafts/${draft.id}/submit`, {
-      answers: { type: 'feature', description: 'd', involvement: 'delegate', maxQuestions: 0 },
+      answers: {
+        type: 'feature',
+        title: 't',
+        requirements: 'd',
+        involvement: 'delegate',
+        maxQuestions: 0,
+      },
     });
     const events = await pending;
     expect(events.at(-1)?.data).toMatchObject({
