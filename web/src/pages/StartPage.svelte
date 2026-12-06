@@ -1,87 +1,118 @@
 <script lang="ts">
   import type { PlanType } from '../../../src/plan/types.js';
+  import type { Progress } from '../../../src/store/progress.js';
+  import type { QuestionsState } from '../../../src/store/questions.js';
   import type { PlanSnapshot } from '../../../src/watch/index.js';
-  import { getDraft, listPlans, submitDraft, type Draft, type DraftAnswers } from '../lib/api.js';
+  import Markdown from '../components/Markdown.svelte';
+  import {
+    getDraft,
+    getPlan,
+    listPlans,
+    submitDraft,
+    type Draft,
+    type DraftAnswers,
+    type Involvement,
+    type PlanDetail,
+  } from '../lib/api.js';
+  import { taskAnchor } from '../lib/coverage.js';
   import { copyText, guessType } from '../lib/format.js';
   import { live, onLive } from '../lib/live.svelte.js';
-  import { href, linkClick, navigate } from '../lib/router.svelte.js';
+  import { href, linkClick } from '../lib/router.svelte.js';
+  import QuestionCard from '../plan/QuestionCard.svelte';
+  import TaskList from '../plan/TaskList.svelte';
 
   let { draftId }: { draftId: string } = $props();
 
-  const DESCRIPTION_PLACEHOLDER =
-    'What do you want to build or fix?\nWho is it for?\nWhat does "done" look like?';
+  const INVOLVEMENT_OPTIONS = [
+    {
+      value: 'all',
+      label: 'Ask me everything',
+      tip: 'I want to make all the design decisions. The agent asks about every choice that has real alternatives.',
+    },
+    {
+      value: 'key',
+      label: 'Big calls only',
+      tip: 'I want to make the key design decisions: scope, architecture and UX. The agent decides the details.',
+    },
+    {
+      value: 'delegate',
+      label: 'You decide',
+      tip: "I'm delegating the design decisions. The agent asks only if it's stuck.",
+    },
+  ] as const satisfies readonly { value: Involvement; label: string; tip: string }[];
 
-  const BUG_PROMPTS = [
-    {
-      key: 'current',
-      label: "What's happening?",
-      placeholder: 'Current behavior, error messages',
-    },
-    {
-      key: 'expected',
-      label: 'What should happen instead?',
-      placeholder: 'Expected behavior',
-    },
-    {
-      key: 'unchanged',
-      label: 'What must keep working?',
-      placeholder: "Behavior the fix mustn't break",
-    },
-    {
-      key: 'reproduce',
-      label: 'How do you reproduce it?',
-      placeholder: 'Steps, inputs, logs',
-    },
-    {
-      key: 'environment',
-      label: 'Where have you seen it?',
-      placeholder: 'OS, browser, version, branch',
-    },
-  ] as const;
-  type BugKey = (typeof BUG_PROMPTS)[number]['key'];
+  const LIMIT_TIP =
+    'Most questions the agent may ask. A guideline: it stops sooner when nothing important is left. 0 skips the interview.';
 
   let draft = $state<Draft | undefined>();
   let loadError = $state('');
 
   // Form
-  let description = $state('');
+  let title = $state('');
+  let requirements = $state('');
   let typeChosen = $state<PlanType | undefined>();
-  let interviewLength = $state(5);
-  let bug = $state<Record<BugKey, string>>({
-    current: '',
-    expected: '',
-    unchanged: '',
-    reproduce: '',
-    environment: '',
-  });
+  let involvement = $state<Involvement>('key');
+  let maxQuestions = $state(10);
   let submitting = $state(false);
   let submitError = $state('');
   let copied = $state(false);
 
-  const type = $derived(typeChosen ?? guessType(description));
-  const listening = $derived(live.listening.drafts.includes(draftId));
-  const waiting = $derived(draft !== undefined && draft.status !== 'open');
+  // The plan the agent writes from this draft, shown in the tabs below the form.
+  let slug = $state<string | undefined>();
+  let detail = $state<PlanDetail | undefined>();
+  let tab = $state<'design' | 'tasks'>('design');
 
-  /** Plans that existed when the page opened; a new one after submitting is ours. */
+  const type = $derived(typeChosen ?? guessType(requirements));
+  const listening = $derived(live.listening.drafts.includes(draftId));
+  const started = $derived(draft !== undefined && draft.status !== 'open');
+  const plan = $derived(detail?.plan?.json);
+  const design = $derived(detail?.plan?.markdown.design?.replace(/^#\s+.*\n+/, '').trim() ?? '');
+  const titles = $derived(new Map((plan?.tasks ?? []).map((t) => [t.id, t.title])));
+  const planListening = $derived(!!slug && live.listening.plans.includes(slug));
+
+  /** Plans that existed when the page opened; a new one after starting is ours. */
   let knownSlugs: Set<string> | undefined;
 
-  function goToPlanIfReady(slug: string, planDraftId: string | undefined) {
-    if (
+  function isOurs(planSlug: string, planDraftId: string | undefined) {
+    return (
       planDraftId === draftId ||
-      (draft?.status === 'consumed' && !planDraftId && knownSlugs && !knownSlugs.has(slug))
-    ) {
-      navigate(`/plans/${slug}`, { replace: true });
+      (draft?.status === 'consumed' && !planDraftId && !!knownSlugs && !knownSlugs.has(planSlug))
+    );
+  }
+
+  async function loadPlan() {
+    if (!slug) return;
+    try {
+      detail = await getPlan(slug);
+    } catch {
+      // The plan may be mid-write; the next live update brings it.
     }
+  }
+
+  function adopt(planSlug: string) {
+    if (slug) return;
+    slug = planSlug;
+    void loadPlan();
   }
 
   async function load() {
     try {
       const res = await getDraft(draftId);
       draft = res.draft;
-      if (description === '' && res.draft.description) description = res.draft.description;
+      const a = res.draft.answers;
+      if (a) {
+        title = a.title;
+        requirements = a.requirements;
+        typeChosen = a.type;
+        involvement = a.involvement;
+        maxQuestions = a.maxQuestions;
+      } else if (requirements === '' && res.draft.description) {
+        requirements = res.draft.description;
+      }
       const plans = await listPlans();
       knownSlugs ??= new Set(plans.map((p) => p.slug));
-      for (const p of plans) goToPlanIfReady(p.slug, p.draftId);
+      for (const p of plans) if (isOurs(p.slug, p.draftId)) adopt(p.slug);
+      if (slug) void loadPlan();
     } catch (e) {
       loadError = (e as Error).message;
     }
@@ -95,7 +126,15 @@
         if (d.id === draftId) draft = d;
       }),
       onLive<PlanSnapshot>('plan', (snap) => {
-        goToPlanIfReady(snap.slug, snap.plan?.json.draftId);
+        if (snap.slug === slug && detail) detail = { ...detail, ...snap };
+        else if (isOurs(snap.slug, snap.plan?.json.draftId)) adopt(snap.slug);
+      }),
+      onLive<QuestionsState & { slug: string }>('questions', (q) => {
+        if (q.slug === slug && detail)
+          detail = { ...detail, questions: { current: q.current, history: q.history } };
+      }),
+      onLive<Progress & { slug: string }>('progress', (p) => {
+        if (p.slug === slug && detail) detail = { ...detail, progress: { tasks: p.tasks } };
       }),
     ];
     return () => offs.forEach((off) => off());
@@ -104,23 +143,20 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     submitError = '';
-    if (!description.trim()) {
-      submitError = 'Add a description first.';
+    if (!title.trim()) {
+      submitError = 'Add a title first.';
+      return;
+    }
+    if (!requirements.trim()) {
+      submitError = 'Add the requirements, or an issue key or link.';
       return;
     }
     const answers: DraftAnswers = {
       type,
-      description: description.trim(),
-      interviewLength,
-      ...(type === 'bugfix'
-        ? {
-            bug: Object.fromEntries(
-              Object.entries(bug)
-                .map(([k, v]) => [k, v.trim()])
-                .filter(([, v]) => v),
-            ),
-          }
-        : {}),
+      title: title.trim(),
+      requirements: requirements.trim(),
+      involvement,
+      maxQuestions,
     };
     submitting = true;
     try {
@@ -136,140 +172,329 @@
     copied = await copyText('/make-plan');
     if (copied) setTimeout(() => (copied = false), 2000);
   }
+
+  function jumpToTask(id: string) {
+    const el = document.getElementById(taskAnchor(id));
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  }
+
+  /** Arrow keys move between tabs, as in any tab list. */
+  function tabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    tab = tab === 'design' ? 'tasks' : 'design';
+    document.getElementById(`tab-${tab}`)?.focus();
+  }
+
+  const StepGraph = import('../graph/StepGraph.svelte');
 </script>
 
 {#if loadError}
-  <h1>Start a plan</h1>
   <p class="error-box">{loadError}</p>
   <p><a href={href('/')} onclick={linkClick}>Back to the plans</a></p>
 {:else if !draft}
   <p class="muted">Loading…</p>
-{:else if waiting}
-  <section class="waiting card">
-    {#if listening || draft.status === 'consumed'}
-      <div class="spinner" aria-hidden="true"></div>
-      <h1>Your agent is writing the first draft</h1>
-      <p class="muted">
-        It's reading the repo and drafting the whole spec. This page switches to the plan when the
-        draft is ready.
-      </p>
-    {:else}
-      <h1>Saved. Now continue in your agent</h1>
-      <p>Run this in your agent's chat to continue:</p>
-      <div class="cmd">
-        <code>/make-plan</code>
-        <button class="btn" onclick={copyCommand}>{copied ? 'Copied' : 'Copy'}</button>
-      </div>
-      <p class="muted small">
-        It picks up these answers, writes the first draft, and this page switches to the plan.
-      </p>
-    {/if}
-    {#if draft.answers}
-      <dl class="summary">
-        <dt>Type</dt>
-        <dd>{draft.answers.type === 'bugfix' ? 'Bug' : 'Feature'}</dd>
-        <dt>Interview</dt>
-        <dd>
-          {draft.answers.interviewLength === 0
-            ? 'No questions'
-            : `${draft.answers.interviewLength} question${draft.answers.interviewLength > 1 ? 's' : ''}`}
-        </dd>
-        <dt>Description</dt>
-        <dd class="desc">{draft.answers.description}</dd>
-      </dl>
-    {/if}
-  </section>
 {:else}
-  <form class="start" onsubmit={submit}>
-    <div class="title-row">
-      <h1>Start a plan</h1>
-      {#if listening}
-        <span class="listening">Agent is listening</span>
-      {/if}
-    </div>
-
-    <label class="field">
-      <span class="label">Description</span>
+  <form class="req card" onsubmit={submit}>
+    <label class="row">
+      <span class="label">Title</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <textarea bind:value={description} rows="4" autofocus placeholder={DESCRIPTION_PLACEHOLDER}
-      ></textarea>
+      <input class="title" bind:value={title} disabled={started} maxlength="200" autofocus />
+    </label>
+    <label class="row">
+      <span class="label">Requirements</span>
+      <textarea
+        bind:value={requirements}
+        disabled={started}
+        rows="3"
+        placeholder="Provide an issue key/link or write requirements yourself"></textarea>
     </label>
 
-    <div class="row">
-      <div class="field">
-        <span class="label" id="type-label">Type</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="type-label">
+    <div class="footer">
+      <div class="opt">
+        <span class="opt-label" id="type-label">Type</span>
+        <div class="seg" role="radiogroup" aria-labelledby="type-label">
           {#each [['feature', 'Feature'], ['bugfix', 'Bug']] as const as [value, label] (value)}
             <button
               type="button"
               role="radio"
               aria-checked={type === value}
               class:selected={type === value}
+              disabled={started}
+              data-tip={!typeChosen && requirements.trim() && type === value
+                ? 'Guessed from the requirements'
+                : undefined}
               onclick={() => (typeChosen = value)}
             >
               {label}
             </button>
           {/each}
         </div>
-        {#if !typeChosen && description.trim()}
-          <span class="hint">Guessed from the description</span>
-        {/if}
       </div>
 
-      <label class="field length">
-        <span class="label">Interview length</span>
-        <span class="range">
-          <input type="range" min="0" max="20" bind:value={interviewLength} />
-          <output>{interviewLength}</output>
-        </span>
-        <span class="hint">
-          {interviewLength === 0
-            ? 'No questions: the agent writes the plan and stops'
-            : `The agent asks ${interviewLength} question${interviewLength > 1 ? 's' : ''}, one at a time`}
-        </span>
-      </label>
-    </div>
-
-    {#if type === 'bugfix'}
-      <fieldset class="bug">
-        <legend>About the bug <span class="muted">(all optional)</span></legend>
-        <div class="bug-grid">
-          {#each BUG_PROMPTS as p (p.key)}
-            <label class="field">
-              <span class="label">{p.label}</span>
-              <textarea bind:value={bug[p.key]} rows="2" placeholder={p.placeholder}></textarea>
-            </label>
+      <div class="opt">
+        <span class="opt-label" id="involvement-label">Design Involvement</span>
+        <div class="seg" role="radiogroup" aria-labelledby="involvement-label">
+          {#each INVOLVEMENT_OPTIONS as o (o.value)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={involvement === o.value}
+              aria-describedby="tip-{o.value}"
+              class:selected={involvement === o.value}
+              disabled={started}
+              data-tip={o.tip}
+              onclick={() => (involvement = o.value)}
+            >
+              {o.label}
+            </button>
           {/each}
         </div>
-      </fieldset>
-    {/if}
+      </div>
 
-    {#if submitError}
-      <p class="error-box">{submitError}</p>
-    {/if}
+      <label class="opt" data-tip={LIMIT_TIP}>
+        <span class="opt-label">Max questions</span>
+        <input
+          class="limit"
+          type="number"
+          min="0"
+          max="20"
+          bind:value={maxQuestions}
+          disabled={started}
+          aria-describedby="tip-limit"
+        />
+      </label>
 
-    <div class="actions">
-      <button class="btn primary" type="submit" disabled={submitting}>
-        {submitting ? 'Submitting…' : 'Submit'}
+      <button class="btn primary start" type="submit" disabled={submitting || started}>
+        {started ? 'Started' : submitting ? 'Starting…' : 'Start Plan'}
       </button>
-      <a href={href('/')} onclick={linkClick}>Cancel</a>
     </div>
+    {#if submitError}<p class="error-box small">{submitError}</p>{/if}
   </form>
+
+  {#if started && !slug}
+    <div class="status" role="status">
+      {#if listening || draft.status === 'consumed'}
+        <span class="spinner" aria-hidden="true"></span>
+        Your agent is reading the repo and writing the first draft…
+      {:else}
+        Saved. Run <code>/make-plan</code> in your agent to continue.
+        <button class="btn small-btn" onclick={copyCommand}>{copied ? 'Copied' : 'Copy'}</button>
+      {/if}
+    </div>
+  {:else if slug && plan}
+    <div class="status">
+      {#if planListening}<span class="listening">Agent is listening</span>{/if}
+      <a href={href(`/plans/${slug}`)} onclick={linkClick}>Open the full plan →</a>
+    </div>
+    {#if detail}
+      <QuestionCard
+        {slug}
+        questions={detail.questions}
+        interview={plan.interview}
+        status={plan.status}
+        listening={planListening}
+      />
+    {/if}
+  {/if}
+
+  <div class="tabs" role="tablist" aria-label="Plan">
+    {#each [['design', 'Design'], ['tasks', 'Tasks']] as const as [value, label] (value)}
+      <button
+        id="tab-{value}"
+        role="tab"
+        aria-selected={tab === value}
+        aria-controls="panel-{value}"
+        tabindex={tab === value ? 0 : -1}
+        class:selected={tab === value}
+        onclick={() => (tab = value)}
+        onkeydown={tabKey}
+      >
+        {label}
+        {#if value === 'tasks' && plan?.tasks.length}<span class="count">
+            {plan.tasks.length}
+          </span>{/if}
+      </button>
+    {/each}
+  </div>
+
+  <div class="panel" id="panel-{tab}" role="tabpanel" aria-labelledby="tab-{tab}">
+    {#if tab === 'design'}
+      {#if design}
+        <Markdown source={design} />
+      {:else}
+        <p class="empty">
+          {started
+            ? 'The design appears here as your agent writes it.'
+            : 'The design appears here after you start the plan.'}
+        </p>
+      {/if}
+    {:else if slug && plan?.tasks.length && detail}
+      {#await StepGraph then m}
+        <m.default tasks={plan.tasks} progress={detail.progress} onselect={jumpToTask} />
+      {/await}
+      <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} />
+    {:else}
+      <p class="empty">
+        {started
+          ? 'Tasks appear here as your agent writes them.'
+          : 'Tasks appear here after you start the plan.'}
+      </p>
+    {/if}
+  </div>
+
+  <!-- Tooltip text for screen readers -->
+  {#each INVOLVEMENT_OPTIONS as o (o.value)}<span id="tip-{o.value}" hidden>{o.tip}</span>{/each}
+  <span id="tip-limit" hidden>{LIMIT_TIP}</span>
 {/if}
 
 <style>
-  .start {
+  .req {
     display: grid;
-    gap: 0.9rem;
+    gap: 0.5rem;
+    padding: 0.75rem 0.9rem;
   }
-  .title-row {
+  .row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+  }
+  .label {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding-top: 0.55rem;
+  }
+  input.title,
+  textarea {
+    width: 100%;
+    padding: 0.4rem 0.65rem;
+  }
+  input.title {
+    font-weight: 600;
+  }
+  textarea {
+    resize: vertical;
+    min-height: 4.6rem;
+  }
+  input:disabled,
+  textarea:disabled {
+    opacity: 0.75;
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding-left: 8.25rem;
+    font-size: 0.8rem;
+  }
+  .opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .opt-label {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .seg {
+    display: inline-flex;
+    border: var(--line) solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+  .seg button {
+    white-space: nowrap;
+    border: 0;
+    background: none;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .seg button:hover:not(:disabled):not(.selected) {
+    background: #e2e2dc;
+  }
+  .seg button.selected {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 600;
+  }
+  .seg button:disabled {
+    cursor: default;
+  }
+  .seg button:disabled:not(.selected) {
+    opacity: 0.6;
+  }
+  .limit {
+    width: 3.4rem;
+    padding: 0.15rem 0.35rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+  .start {
+    margin-left: auto;
+    padding: 0.35rem 1rem;
+  }
+
+  /* Hover and focus tooltips for text there's no room for. */
+  [data-tip] {
+    position: relative;
+  }
+  [data-tip]:hover,
+  [data-tip]:focus-within {
+    z-index: 30;
+  }
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after,
+  label[data-tip]:focus-within::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    width: max-content;
+    max-width: 260px;
+    padding: 0.4rem 0.6rem;
+    border: var(--line) solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--fg);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: left;
+    pointer-events: none;
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .status {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
     flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0.75rem 0 0;
+    font-size: 0.9rem;
   }
-  .title-row h1 {
+  .status a {
+    margin-left: auto;
+  }
+  .small-btn {
+    padding: 0.2rem 0.7rem;
+    font-size: 0.85rem;
+  }
+  .small {
+    font-size: 0.85rem;
     margin: 0;
   }
   .listening {
@@ -279,145 +504,10 @@
   .listening::before {
     content: '● ';
   }
-  .field {
-    display: grid;
-    gap: 0.3rem;
-    min-width: 0;
-  }
-  .label {
-    font-weight: 600;
-    font-size: 0.9rem;
-  }
-  .hint {
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  textarea {
-    width: 100%;
-    resize: vertical;
-    padding: 0.55rem 0.7rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-  textarea:focus {
-    border-color: var(--accent);
-    outline: none;
-  }
-  textarea::placeholder {
-    color: color-mix(in srgb, var(--muted) 75%, transparent);
-  }
-  .row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 1rem 2.5rem;
-    align-items: start;
-  }
-  .segmented {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    width: max-content;
-  }
-  .segmented button {
-    border: 0;
-    background: var(--surface);
-    padding: 0.45rem 1.1rem;
-    cursor: pointer;
-  }
-  .segmented button + button {
-    border-left: 1px solid var(--border);
-  }
-  .segmented button.selected {
-    background: var(--accent);
-    color: var(--accent-fg);
-    font-weight: 600;
-  }
-  .range {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    max-width: 420px;
-  }
-  .range input {
-    flex: 1;
-    accent-color: var(--accent);
-    min-width: 0;
-  }
-  .range output {
-    min-width: 2ch;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .bug {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.5rem 1rem 1rem;
-    margin: 0;
-    min-width: 0;
-  }
-  .bug legend {
-    padding: 0 0.4rem;
-    font-weight: 600;
-  }
-  .bug-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem 1rem;
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-  }
-
-  .waiting {
-    padding: 2rem 1.5rem;
-    display: grid;
-    gap: 0.6rem;
-    justify-items: start;
-  }
-  .waiting h1 {
-    font-size: 1.4rem;
-  }
-  .cmd {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .cmd code {
-    font-size: 1.05rem;
-    padding: 0.4rem 0.7rem;
-  }
-  .small {
-    font-size: 0.85rem;
-  }
-  .summary {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
-    margin: 1rem 0 0;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border);
-    width: 100%;
-    font-size: 0.9rem;
-  }
-  .summary dt {
-    color: var(--muted);
-  }
-  .summary dd {
-    margin: 0;
-    min-width: 0;
-  }
-  .desc {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   .spinner {
-    width: 28px;
-    height: 28px;
-    border: 3px solid var(--surface-2);
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--surface-2);
     border-top-color: var(--accent);
     border-radius: 50%;
     animation: spin 0.9s linear infinite;
@@ -433,10 +523,98 @@
     }
   }
 
+  .tabs {
+    display: flex;
+    gap: 0.35rem;
+    margin-top: 1.5rem;
+    padding-left: 0.75rem;
+  }
+  .tabs button {
+    position: relative;
+    border: var(--line) solid var(--border);
+    border-bottom: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--surface-2);
+    padding: 0.4rem 1rem 0.35rem;
+    margin-bottom: calc(-1 * var(--line));
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--fg);
+  }
+  .tabs button.selected {
+    z-index: 1;
+    color: var(--fg);
+    background: var(--surface);
+    padding-bottom: calc(0.35rem + var(--line));
+    box-shadow: inset 0 3px 0 var(--accent);
+  }
+  .count {
+    margin-left: 0.35rem;
+    font-size: 0.7rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--border);
+    color: var(--surface-2);
+  }
+  .panel {
+    padding: 1rem 1.25rem;
+    min-width: 0;
+    background: var(--surface);
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    box-shadow: 4px 4px 0 var(--shadow);
+  }
+  /* Empty tabs look like a switched-on screen waiting for input. */
+  .empty {
+    margin: 0;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    background: var(--screen);
+    color: var(--screen-ink);
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--screen-line) 18%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .empty::after {
+    content: '_';
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .empty::after {
+      animation: none;
+    }
+  }
+
   @media (max-width: 640px) {
-    .row,
-    .bug-grid {
+    .row {
       grid-template-columns: 1fr;
+      gap: 0.25rem;
+    }
+    .label {
+      padding-top: 0;
+    }
+    .footer {
+      padding-left: 0;
+    }
+    .opt {
+      flex-wrap: wrap;
     }
   }
 </style>

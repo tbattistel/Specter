@@ -11,13 +11,14 @@
   .badge {
     display: inline-block;
     padding: 0.05rem 0.45rem;
-    border-radius: 5px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--c);
-    border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    color: var(--surface-2);
+    background: var(--c);
     white-space: nowrap;
   }
 </style>

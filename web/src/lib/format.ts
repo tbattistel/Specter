@@ -14,9 +14,9 @@ export const TYPE_LABEL: Record<PlanType, string> = { feature: 'Feature', bugfix
 const BUG_WORDS =
   /\b(bugs?|crash(es|ed|ing)?|errors?|broken|breaks?|fix(es)?|fails?|failing|failed|exceptions?|regressions?|not working|doesn'?t work|stack ?trace|wrong|incorrect|freez(es|ing)|hangs?)\b/i;
 
-/** Guess Feature or Bug from the description; the user can change it with one click. */
-export function guessType(description: string): PlanType {
-  return BUG_WORDS.test(description) ? 'bugfix' : 'feature';
+/** Guess Feature or Bug from the text; the user can change it with one click. */
+export function guessType(text: string): PlanType {
+  return BUG_WORDS.test(text) ? 'bugfix' : 'feature';
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago", then a date. */

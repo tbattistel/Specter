@@ -5,7 +5,7 @@ Cursor-style planning for any agent setup.
 You talk to **your own coding agent** (Cursor, Codex or Claude Code). The agent writes and edits a plan, and the plan page, open in that tool's built-in browser, updates instantly.
 
 - **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan .plans/dark-mode`).
-- **`/make-plan`** opens a one-page start form (Type, Description, Interview length, and guiding prompts for bugs). Text after the command fills in the description. The agent writes a first draft of the whole spec, then runs an **adaptive questionnaire on the page**: the number of questions you chose, one at a time, each chosen from your previous answer. Every answer refines the plan live on the page. You can answer in chat instead at any time.
+- **`/make-plan`** opens a compact start form: Title, Requirements (written out, or an issue key or link), Type, Design Involvement and Max questions, with Design and Tasks tabs below that fill in live once you click Start Plan. Text after the command fills in the requirements. The agent writes a first draft of the whole spec, then runs an **adaptive questionnaire on the page**: up to the number of questions you chose, on the design decisions you said you want to make (all, the key ones, or none), one at a time, each chosen from your previous answer. Every answer refines the plan live on the page. You can answer in chat instead at any time.
 - **Comments from the page reach your agent.** While the agent is waiting, your answer goes straight to it. Anything typed at other times goes to an inbox that the agent reads on your next message (automatically through a prompt hook where the agent supports one).
 - Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, all on one page with diagrams.
 - Approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
@@ -38,11 +38,20 @@ irm https://github.com/tbattistel/Specter/releases/latest/download/install.ps1 |
 
 The script downloads the right binary, checks its checksum, puts it on your PATH and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade. PyPI (`uv tool install`) and npm may come later.
 
-## Status (2026-12-05)
+## Status (2026-12-06)
 
-**Tasks 1–4 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI's Plans and Start pages. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
+**Tasks 1–5 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages and the live one-page plan view. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
 
-- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way.
+- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way; **next is task 6** (ACP client and agent registry).
+- After task 5, the start page was redesigned (Title, Requirements, a one-line footer with Type, Design Involvement and Max questions, then Design and Tasks tabs that fill in live), and the UI moved to a retro handheld theme (grey case, ink lines, magenta and navy accents, a green "screen" for diagrams).
+
+### Picking this back up
+
+- **Branches are stacked**, each with a PR into the one before: `claude/task-3-server-live` (#3) ← `claude/task-4-ui-start` (#4) ← `claude/task-5-plan-page` (#5, which also has the start page redesign and the theme). None are merged yet. Start task 6 on a new branch from `claude/task-5-plan-page`.
+- **Check everything:** `npm run build && npm test && npm run lint && npm run typecheck && npm run format:check`.
+- **See the UI:** `npm run build`, then in a scratch git repo with the example plans copied into `.plans/`, run `node <specter>/dist/src/cli/index.js open --print-url` (or `new` for a start page) and open the URL.
+- **Try the real workflow (not done yet):** `npm link` here, then `specter install-skills --claude`, then type `/make-plan <idea>` in a new Claude Code session. This adds skills to `~/.claude/skills` and a `UserPromptSubmit` hook to `~/.claude/settings.json`; delete those to undo.
+- **Not verified yet:** the make-plan skill running inside a live agent session, the Claude Code hook in a live session, Cursor's hook format, and the WSL dual-address server.
 - The plan now covers the agent-driven flow above, the one-page start form, Kiro-style specs, live updates, the folder-per-plan format and the tech stack below.
 - Open items: how each agent opens a URL in its built-in browser; which prompt hooks Cursor and Codex offer for the comment inbox; the command that starts Cursor's CLI in ACP mode.
 
@@ -56,7 +65,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 | UI              | [Svelte 5](https://svelte.dev) (runes syntax only, enforced by lint)                   | Compiles to plain JavaScript with almost no runtime, so the UI is small and fast.                 |
 | Build           | [Vite](https://vite.dev)                                                               | Instant hot reload while developing; prebuilt static assets ship in the package and work offline. |
 | Task flowchart  | [Svelte Flow](https://svelteflow.dev) + [ELK.js](https://eclipse.dev/elk/) auto-layout | Generated from the tasks' dependencies, coloured by status, updated live.                         |
-| Design diagrams | Mermaid with a colourful dark theme, loaded only when used                             | Agents can write it easily inside `design.md`.                                                    |
+| Design diagrams | Mermaid in a green "screen" theme, loaded only when used                               | Agents can write it easily inside `design.md`.                                                    |
 | Tests           | vitest, Playwright, a scripted fake agent, a mock ACP agent                            | Unit and end-to-end tests run in CI on Linux, macOS and Windows.                                  |
 
 **Built-in browsers first:** the UI must work in Cursor's, Codex's and Claude Code's built-in browsers, with the default browser as a fallback. That means plain localhost, no pop-ups or new windows, no service workers, no cookie or local-storage dependence, and a layout that works down to 420 px wide.
@@ -69,7 +78,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 
 ## Next steps
 
-Build the remaining tasks below, in order. Next: Task 5 (Task 6 can run in parallel).
+Build the remaining tasks below, in order. Next: Task 6 (ACP client), then 7 and 8 for running tasks from the page.
 
 Each task is sized to fit in **one agent session of about 300k tokens of context**, including reading the plan and existing code, writing the code and tests, and fixing failures. A fresh agent should be able to complete each task with only the plan and the repo as context.
 
@@ -78,7 +87,7 @@ Each task is sized to fit in **one agent session of about 300k tokens of context
 | 1   | **Foundation and plan format**          | Repo scaffold and CI; the plan folder format (schema, markdown conventions), loader and validator; example feature and bug plans                                                                                    | —          |
 | 2   | **State and CLI**                       | State store with atomic writes; `specter new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`; cross-platform browser launcher, including WSL                                                  | 1          |
 | 3   | **Server, live updates and skills**     | Hono server with token and reuse; file watcher → SSE; draft, question, comment and approval endpoints; `/make-plan` (draft, then adaptive questionnaire) and `/open-plan` skills; installer with inbox prompt hooks | 2          |
-| 4   | **UI shell, Plans page and start page** | Svelte app, dark theme, built-in-browser compatibility; Plans list; one-page start form with bug prompts; switches to the plan by itself                                                                            | 3          |
+| 4   | **UI shell, Plans page and start page** | Svelte app, retro handheld theme, built-in-browser compatibility; Plans list; compact start form with Design and Tasks tabs that fill in live                                                                       | 3          |
 | 5   | **Plan page**                           | One page: header, overview, requirements or bug analysis, design, tasks; Mermaid diagrams; task flowchart; question cards and comment buttons; live in-place updates with change highlights                         | 4          |
 | 6   | **ACP client**                          | ACP client and agent registry (Codex, Cursor, custom), permission policy, task prompt, `SPECTER_RESULT`, transcripts, mock agent                                                                                    | 2          |
 | 7   | **Run queue**                           | Dependency-ordered queue, pause on failure, retry, skip, cancel and resume, survives restarts                                                                                                                       | 3, 6       |

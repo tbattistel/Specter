@@ -9,6 +9,8 @@ export default defineConfig({
   build: {
     outDir: '../dist/web',
     emptyOutDir: true,
+    // Mermaid and ELK are large but load lazily, only on pages that need them.
+    chunkSizeWarningLimit: 1600,
   },
   server: {
     host: '127.0.0.1',

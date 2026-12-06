@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–4 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–5 done; task 6 next) · **Created:** 2026-12-01 · **Updated:** 2026-12-06 (start page redesign, retro theme)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -50,27 +50,26 @@ sequenceDiagram
 | You type | What happens |
 |---|---|
 | `/make-plan` | Opens the start page with everything empty. |
-| `/make-plan add dark mode to settings` | Opens the start page with Description filled in, so you usually only set Interview length. |
-| **Make plan** button in the app | Opens the start page. After you submit, the page shows "Run `/make-plan` in your agent to continue" with a copy button. `/make-plan` with no text picks up the waiting draft. |
+| `/make-plan add dark mode to settings` | Opens the start page with Requirements filled in, so you usually only add a title. |
+| **Make plan** button in the app | Opens the start page. After you click Start Plan, the page shows "Run `/make-plan` in your agent to continue" with a copy button. `/make-plan` with no text picks up the waiting draft. |
 
-**The start page** fits all input on one page:
+**The start page** keeps all input in the top quarter of the screen:
 
-- **Type:** Feature or Bug. Guessed from the description; one click to change.
-- **Description:** what you want. Placeholder prompts: what to build, who it's for, what "done" looks like.
-- **Interview length:** how many questions the agent should ask you, 0–20 (default 5; 0 skips the interview).
-- **Bug prompts** (shown when Type is Bug; all optional):
-  - *What's happening?* (current behavior, error messages)
-  - *What should happen instead?* (expected behavior)
-  - *What must keep working?* (unchanged behavior, so the fix doesn't regress it)
-  - *How do you reproduce it?* (steps, inputs, logs)
-  - *Where have you seen it?* (OS, browser, version, branch)
+- **Title:** the plan's title. No template text.
+- **Requirements:** placeholder "Provide an issue key/link or write requirements yourself". The agent looks up an issue key or link with the tools it has (for example `gh issue view`), or asks you to paste it.
+- A one-line footer under the Requirements box, with hover tooltips for the details:
+  - **Type:** Feature or Bug, guessed from the requirements; one click to change.
+  - **Design Involvement:** *Ask me everything* (you make all the design decisions), *Big calls only* (default: you make the key ones, such as scope, architecture and UX; the agent decides the details) or *You decide* (the agent decides and asks only when it's stuck).
+  - **Max questions:** an upper bound, 0–20 (default 10; 0 skips the interview). A guideline: the agent stops sooner when nothing important is left to ask.
+  - **Start Plan** button.
+- Below that, **Design** and **Tasks** tabs. They're empty until you click Start Plan, then fill in live as the agent writes the plan. The question card appears above them during the interview.
 
 ### The first draft, then the interview
 
-1. After you submit, the agent reads the repo and writes a **first draft of all three spec sections at once**. The page switches from the start page to the plan automatically.
-2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the plan page**: exactly N questions, one at a time. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
+1. After you click Start Plan, the agent reads the repo and writes a **first draft of all three spec sections at once**. The Design and Tasks tabs on the start page fill in as it writes, with a link to the full plan page.
+2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the page**: up to N questions, one at a time, on the decisions your Involvement says you want to make. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
 3. After each answer, the agent edits the spec and then writes **the next logical question based on your answer and the updated plan**. Questions target the biggest remaining gaps or risks. Most of the plan's detail comes from the interview.
-4. While the agent works, the card shows "Thinking about your answer…". The page shows "Question 3 of 8" and briefly highlights each section that changed.
+4. While the agent works, the card shows "Thinking about your answer…". The page shows "Question 3 of up to 8" and briefly highlights each section that changed.
 5. The card also has **Skip** (the agent picks a different question) and **Finish early** (ends the interview).
 6. You can answer in chat instead at any time; the agent accepts either.
 7. When the interview ends, the plan's status becomes **Ready for review**. You can keep refining in chat or with comments, then click **Approve**.
@@ -116,7 +115,7 @@ Uncluttered by default: each section opens on a short summary, details (acceptan
 - **Distribution (v1):** GitHub Releases only. Each release has a standalone `specter` binary per platform (no runtime needed) and one-line install scripts for macOS/Linux/WSL and Windows. PyPI and npm come later. Skills call the installed `specter` directly, not `npx`.
 - **HTTP:** Hono, with REST endpoints and server-sent events (SSE).
 - **UI:** Svelte 5 (runes syntax only, enforced by lint), built with Vite. Assets ship prebuilt in the package, work offline and are served from memory.
-- **Diagrams:** the task flowchart is generated from `plan.json` with Svelte Flow and ELK.js, coloured by status. Diagrams in `design.md` and `bugfix.md` are Mermaid with a colourful dark theme, loaded only on pages that have them, behind a `DiagramRenderer` registry.
+- **Diagrams:** the task flowchart is generated from `plan.json` with Svelte Flow and ELK.js, coloured by status. Diagrams in `design.md` and `bugfix.md` are Mermaid in a green "screen" theme, loaded only on pages that have them, behind a `DiagramRenderer` registry.
 - **Maintainability boundaries:** all ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function.
 - **Projects later:** `kind: "project"` and `parentId` are reserved. The UI uses a view registry, so a kanban view can be added later.
 - **Runs live in the server, not the browser tab**, so closing the tab doesn't stop a run. A task succeeds only when the agent ends normally (ACP stopReason `end_turn`) and its last line is a `SPECTER_RESULT` JSON line reporting success.
@@ -203,7 +202,7 @@ Depends on: `s-state-cli`
 **Live updates.** A watcher on `.plans/` debounces changes (about 50 ms), reloads and validates the affected plan, and pushes either the new plan model or the validation errors over SSE. A test measures save-to-event time.
 
 **Skills.**
-- `make-plan`: run `specter new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `specter open`; call `specter wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `specter ask`, exactly N questions one at a time, each with 2–4 suggested answers. After every answer: edit the spec, update `interview.asked`, run `specter validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
+- `make-plan`: run `specter new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `specter open`; call `specter wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `specter ask`, up to N questions one at a time, on the decisions the user's Involvement covers, each with 2–4 suggested answers; stop sooner when nothing important is left. After every answer: edit the spec, update `interview.asked`, run `specter validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
 - Both skills: check `specter inbox` at the start of every turn and act on any comments. Includes the spec-writing rules: EARS criteria, a diagram in every design, tasks sized to about 300k tokens of context, the bug plan rules (regression test first, unchanged-behavior check last), and what makes a good interview question.
 - `open-plan`: run `specter open` (or `specter list --print-url`) and open the URL the same way.
 - `specter install-skills [--claude|--cursor|--codex]` copies the skills to where each agent looks for them, and installs a prompt hook that adds unread inbox comments to your next message where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; check Codex).
@@ -221,14 +220,14 @@ Built notes: skills install to `~/.claude/skills`, `~/.cursor/skills` and `~/.ag
 Depends on: `s-server-live`
 
 - Svelte 5 app with three pages: **Plans**, **Start** and **Plan** (the Plan page is filled in by task 5).
-- Dark theme from CSS variables, with a colourful status palette. Fonts and assets bundled; no CDN.
+- Retro handheld theme from CSS variables: mid-grey case, ink lines, magenta and navy accents, a pale green "screen" for diagrams, and a status palette. Fonts and assets bundled; no CDN.
 - Works in Cursor's, Codex's and Claude Code's built-in browsers: no pop-ups, no new windows, no service workers, no cookie or local-storage dependence, and no horizontal scrolling at 420 px wide.
 - **Plans page:** title, type badge, status, task progress, last update, and a **Make plan** button.
-- **Start page:** Type, Description, Interview length, and the bug prompts when Type is Bug, all on one page with guiding placeholder text. Submitting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
-- When the agent writes the first draft, the Start page switches to the Plan page by itself.
+- **Start page:** Title, Requirements, and a footer with Type, Design Involvement, Max questions and Start Plan, all in the top quarter of the screen; Design and Tasks tabs below. Starting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
+- When the agent writes the first draft, the Design and Tasks tabs fill in live, with a link to the full plan page.
 
 - [x] Works with no network connection
-- [x] The Start page fits on one screen at 1280×800 for a bug plan, and works at 420 px wide
+- [x] The Start page's form takes at most a quarter of the screen at 1280×800, and works at 420 px wide
 - [x] Submitting the form while `specter wait` is running returns the exact answers to the CLI
 - [x] The app's JavaScript bundle (excluding lazily loaded chunks) is under 150 KB gzipped
 
@@ -239,17 +238,21 @@ Depends on: `s-ui-start`
 
 - One page: header (title, badge, status, "Interview 3 of 8", Approve button), Overview, Requirements or Bug analysis, Design or Fix design, Tasks, with a sticky table of contents.
 - Markdown rendering for lists, tables and code. EARS criteria and file lists are collapsed by default.
-- Mermaid diagrams in the design sections with a colourful dark theme, loaded only when present; an unknown diagram type shows its source.
+- Mermaid diagrams in the design sections in the green "screen" theme, loaded only when present; an unknown diagram type shows its source.
 - **Task flowchart:** `StepGraph` with Svelte Flow and ELK.js (left to right, edges from `dependsOn`), nodes coloured by status (grey pending, blue pulsing running, green succeeded, red failed). Clicking a node jumps to the task. Tasks link to the requirements they cover and back.
 - **Live updates:** apply SSE updates in place, keep scroll position, briefly highlight changed sections, and show a small warning banner with the error when a file is invalid.
 - **Question card:** below the header during the interview: "Question 3 of 8", the question, 2–4 answer buttons, a text box, Skip and Finish early. After answering it shows "Thinking about your answer…" until the next question arrives. Past questions and answers are listed, collapsed, under the card.
 - **Comments:** a Comment button on each section, requirement and task. A status chip shows "Agent is listening" or "Saved — your agent will see this next time you message it".
 
-- [ ] Editing `design.md` on disk updates the page in under 300 ms without moving the scroll position, and highlights the Design section
-- [ ] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
-- [ ] The question card and comment box are fully usable by keyboard and at 420 px wide
-- [ ] A 20-task plan lays out without overlapping nodes
-- [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide
+- [x] Editing `design.md` on disk updates the page in under 300 ms without moving the scroll position, and highlights the Design section
+- [x] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
+- [x] The question card and comment box are fully usable by keyboard and at 420 px wide
+- [x] A 20-task plan lays out without overlapping nodes
+- [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide (moved to task 9, which adds Playwright)
+
+Built notes: measured in the built-in browser, a `design.md` save reached the page in 68 ms and the Design highlight started at 84 ms, with the scroll position unchanged. The question card and comment box were driven by keyboard only at 420 px (no horizontal scrolling). The layout test (`test/plan-page.test.ts`) checks a 20-task plan for overlaps. Markdown is rendered with marked and sanitized with DOMPurify. Mermaid, Svelte Flow and ELK.js load lazily; the main bundle is about 65 KB gzipped. The flowchart fits the width down to 60% zoom; wider graphs pan. Per-plan SSE events now include the plan's `slug`.
+
+Changes after task 5 (on the same branch): the start page became Title + Requirements (an issue key/link or written requirements) with a one-line footer (Type, Design Involvement: *Ask me everything* / *Big calls only* / *You decide*, Max questions as a guideline, Start Plan) and Design and Tasks tabs that fill in live, instead of switching to the plan page. The bug prompts were removed from the form; draft answers are now `{type, title, requirements, involvement, maxQuestions}`. The UI moved to a retro handheld theme. Not yet tried: the make-plan skill in a live agent session.
 
 ### 6. `s-acp`: ACP client and agent registry
 Depends on: `s-state-cli`
@@ -280,6 +283,9 @@ Shown once a plan is approved: checkboxes on tasks (list and flowchart), an agen
 - [ ] Only tasks with status `succeeded` show a checkmark
 
 ### 9. `s-e2e`: Automated end-to-end tests
+
+_Also carries task 5's screenshot test: the example feature and bug plans at 1280 px and 420 px wide._
+
 Depends on: `s-ui-run`
 
 Playwright tests against a real server, a scripted fake agent (a test script that drives the CLI and edits plan files the way an agent would), and the mock ACP agent. Cases:

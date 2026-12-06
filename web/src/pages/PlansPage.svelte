@@ -127,10 +127,13 @@
     padding: 0.85rem 1rem;
     color: var(--fg);
     text-decoration: none;
-    transition: border-color 0.15s;
+    transition:
+      transform 0.08s,
+      box-shadow 0.08s;
   }
   .row:hover {
-    border-color: var(--accent);
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--accent);
     text-decoration: none;
   }
   .title-line {
@@ -160,16 +163,18 @@
     color: var(--muted);
   }
   .bar {
-    width: 80px;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--surface-2);
+    width: 84px;
+    height: 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 2px;
+    background: var(--screen-2);
     overflow: hidden;
   }
+  /* Filled in blocks, like a retro battery meter. */
   .bar > span {
     display: block;
     height: 100%;
-    background: var(--status-done);
+    background: repeating-linear-gradient(90deg, var(--screen-line) 0 6px, transparent 6px 8px);
   }
   .when {
     margin-left: auto;

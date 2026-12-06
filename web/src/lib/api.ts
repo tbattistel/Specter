@@ -1,10 +1,18 @@
-import type { Draft, DraftAnswers } from '../../../src/store/drafts.js';
+import type { Draft, DraftAnswers, Involvement } from '../../../src/store/drafts.js';
 import type { PlanSummary } from '../../../src/store/plans.js';
 import type { Progress } from '../../../src/store/progress.js';
 import type { QuestionsState } from '../../../src/store/questions.js';
 import type { PlanSnapshot } from '../../../src/watch/index.js';
 
-export type { Draft, DraftAnswers, PlanSummary, PlanSnapshot, Progress, QuestionsState };
+export type {
+  Draft,
+  DraftAnswers,
+  Involvement,
+  PlanSummary,
+  PlanSnapshot,
+  Progress,
+  QuestionsState,
+};
 
 export interface PlanDetail extends PlanSnapshot {
   progress: Progress;
