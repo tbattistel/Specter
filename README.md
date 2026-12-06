@@ -38,11 +38,20 @@ irm https://github.com/tbattistel/Specter/releases/latest/download/install.ps1 |
 
 The script downloads the right binary, checks its checksum, puts it on your PATH and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade. PyPI (`uv tool install`) and npm may come later.
 
-## Status (2026-12-05)
+## Status (2026-12-06)
 
 **Tasks 1–5 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages and the live one-page plan view. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md).
 
-- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way.
+- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way; **next is task 6** (ACP client and agent registry).
+- After task 5, the start page was redesigned (Title, Requirements, a one-line footer with Type, Design Involvement and Max questions, then Design and Tasks tabs that fill in live), and the UI moved to a retro handheld theme (grey case, ink lines, magenta and navy accents, a green "screen" for diagrams).
+
+### Picking this back up
+
+- **Branches are stacked**, each with a PR into the one before: `claude/task-3-server-live` (#3) ← `claude/task-4-ui-start` (#4) ← `claude/task-5-plan-page` (#5, which also has the start page redesign and the theme). None are merged yet. Start task 6 on a new branch from `claude/task-5-plan-page`.
+- **Check everything:** `npm run build && npm test && npm run lint && npm run typecheck && npm run format:check`.
+- **See the UI:** `npm run build`, then in a scratch git repo with the example plans copied into `.plans/`, run `node <specter>/dist/src/cli/index.js open --print-url` (or `new` for a start page) and open the URL.
+- **Try the real workflow (not done yet):** `npm link` here, then `specter install-skills --claude`, then type `/make-plan <idea>` in a new Claude Code session. This adds skills to `~/.claude/skills` and a `UserPromptSubmit` hook to `~/.claude/settings.json`; delete those to undo.
+- **Not verified yet:** the make-plan skill running inside a live agent session, the Claude Code hook in a live session, Cursor's hook format, and the WSL dual-address server.
 - The plan now covers the agent-driven flow above, the one-page start form, Kiro-style specs, live updates, the folder-per-plan format and the tech stack below.
 - Open items: how each agent opens a URL in its built-in browser; which prompt hooks Cursor and Codex offer for the comment inbox; the command that starts Cursor's CLI in ACP mode.
 

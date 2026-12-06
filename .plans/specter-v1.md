@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–5 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-05 (agent-driven live planning, Kiro-style specs, Svelte stack)
+**Status:** approved, in progress (tasks 1–5 done; task 6 next) · **Created:** 2026-12-01 · **Updated:** 2026-12-06 (start page redesign, retro theme)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -251,6 +251,8 @@ Depends on: `s-ui-start`
 - [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide (moved to task 9, which adds Playwright)
 
 Built notes: measured in the built-in browser, a `design.md` save reached the page in 68 ms and the Design highlight started at 84 ms, with the scroll position unchanged. The question card and comment box were driven by keyboard only at 420 px (no horizontal scrolling). The layout test (`test/plan-page.test.ts`) checks a 20-task plan for overlaps. Markdown is rendered with marked and sanitized with DOMPurify. Mermaid, Svelte Flow and ELK.js load lazily; the main bundle is about 65 KB gzipped. The flowchart fits the width down to 60% zoom; wider graphs pan. Per-plan SSE events now include the plan's `slug`.
+
+Changes after task 5 (on the same branch): the start page became Title + Requirements (an issue key/link or written requirements) with a one-line footer (Type, Design Involvement: *Ask me everything* / *Big calls only* / *You decide*, Max questions as a guideline, Start Plan) and Design and Tasks tabs that fill in live, instead of switching to the plan page. The bug prompts were removed from the form; draft answers are now `{type, title, requirements, involvement, maxQuestions}`. The UI moved to a retro handheld theme. Not yet tried: the make-plan skill in a live agent session.
 
 ### 6. `s-acp`: ACP client and agent registry
 Depends on: `s-state-cli`
