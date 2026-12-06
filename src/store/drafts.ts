@@ -12,12 +12,22 @@ export interface BugPrompts {
   environment?: string;
 }
 
+/**
+ * How many of the design decisions the user wants to make themselves:
+ * - all: ask about every decision with real alternatives
+ * - key: ask about the decisions that shape scope, architecture or UX; decide the rest
+ * - delegate: decide everything; ask only when blocked
+ */
+export type Involvement = 'all' | 'key' | 'delegate';
+export const INVOLVEMENTS: readonly Involvement[] = ['all', 'key', 'delegate'];
+
 /** What the user entered on the start page. */
 export interface DraftAnswers {
   type: PlanType;
   description: string;
-  /** Number of interview questions, 0–20. */
-  interviewLength: number;
+  involvement: Involvement;
+  /** Upper bound on interview questions, 0–20. A guideline: the agent may ask fewer. */
+  maxQuestions: number;
   bug?: BugPrompts;
 }
 
@@ -86,12 +96,15 @@ export function validateAnswers(answers: DraftAnswers): void {
     throw new DraftError('type must be "feature" or "bugfix"');
   }
   if (!answers.description?.trim()) throw new DraftError('description is required');
+  if (!INVOLVEMENTS.includes(answers.involvement)) {
+    throw new DraftError('involvement must be "all", "key" or "delegate"');
+  }
   if (
-    !Number.isInteger(answers.interviewLength) ||
-    answers.interviewLength < 0 ||
-    answers.interviewLength > 20
+    !Number.isInteger(answers.maxQuestions) ||
+    answers.maxQuestions < 0 ||
+    answers.maxQuestions > 20
   ) {
-    throw new DraftError('interviewLength must be a whole number from 0 to 20');
+    throw new DraftError('maxQuestions must be a whole number from 0 to 20');
   }
 }
 

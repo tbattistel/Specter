@@ -38,7 +38,8 @@ describe('new + wait', () => {
     await submitDraft(root, draftId, {
       type: 'bugfix',
       description: 'crash on login',
-      interviewLength: 3,
+      involvement: 'all',
+      maxQuestions: 3,
       bug: { current: 'blank page', reproduce: '1. log in' },
     });
     const got = await run('wait', draftId);

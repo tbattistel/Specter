@@ -15,18 +15,26 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 
 1. Run `specter new --description "<text after /make-plan>"` (leave out `--description` if there was none). It prints the start page URL and a draft ID. If it says the draft was already submitted, skip to step 3.
 2. Open the URL in your own built-in browser if you have one; otherwise run `specter open --draft <draftId>` to open it in the default browser. Say one line: "Fill in the start page, then click Submit."
-3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the description, the interview length N, and for bugs the answers to the bug prompts.
+3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the description, the user's **involvement** (`all`, `key` or `delegate`), the question limit N, and for bugs the answers to the bug prompts.
 
 ## 2. First draft
 
 1. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
 2. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
-   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page switches to the plan), `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
+   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page switches to the plan), `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0, or when involvement is `delegate` and nothing blocks you), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
    - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
 3. Run `specter validate <slug>` and fix every error before going on.
 4. The start page switches to the plan by itself. If you aren't using your own browser, nothing else is needed; if you opened the start page in your built-in browser, it updates there too.
 
-## 3. Interview (exactly N questions)
+## 3. Interview (up to N questions)
+
+Involvement decides what you ask about:
+
+- **all:** the user wants to make every design decision. Ask about each choice that has real alternatives (behavior, UX, data, interfaces, error handling, trade-offs).
+- **key:** the user wants the decisions that shape the work: scope, architecture, UX and anything costly to change later. Decide the details yourself and record them in `design.md`.
+- **delegate:** make the decisions yourself and record them in `design.md`. Ask only when you're blocked by something you can't find out from the repo, such as a business rule. Often this means no questions.
+
+N is an upper bound and a guideline, not a target. Stop as soon as no remaining question would change the plan in a way the user cares about, at their involvement level. Don't go past N unless the user asks for more.
 
 Ask one question at a time:
 
@@ -37,13 +45,13 @@ specter ask <slug> --question "<question>" --option "<answer 1>" --option "<answ
 - Give 2–4 suggested answers that are real, distinct choices. The user can also type their own.
 - Exit code 3 means no answer yet: run **the identical command** again. It re-attaches to the same card, so no answer is lost.
 - **Answer:** edit the plan to reflect it (requirements, design and tasks as needed), increase `interview.asked` by one, update `updatedAt`, run `specter validate <slug>` and fix errors. Only then choose the next question, based on this answer and the updated plan.
-- **Skipped:** ask a different question on another topic. It doesn't count toward N.
+- **Skipped:** ask a different question on another topic, or stop if nothing important is left. It doesn't count toward N.
 - **Finished:** stop the interview.
 - If the user answers in chat instead, treat it exactly like an answer from the page.
 
 Good questions target the biggest remaining gap or risk: scope boundaries, behavior at edge cases, error handling, data and migrations, who the user is, how "done" is measured. Don't ask what the code already tells you. Don't ask two things at once.
 
-When the interview ends (N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or click **Approve**.
+When the interview ends (nothing important left, N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or click **Approve**.
 
 ## Spec-writing rules
 

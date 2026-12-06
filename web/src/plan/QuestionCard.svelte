@@ -74,7 +74,9 @@
 {#if open}
   <section class="qcard" aria-labelledby="q-text" aria-live="polite">
     <div class="q-head">
-      <span class="count">Question {number} of {interview.total || '?'}</span>
+      <span class="count">
+        Question {number}{interview.total ? ` of up to ${interview.total}` : ''}
+      </span>
       {#if listening}<span class="listening">Agent is listening</span>{/if}
     </div>
     <h2 id="q-text">{open.question}</h2>

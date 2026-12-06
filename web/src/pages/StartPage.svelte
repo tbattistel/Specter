@@ -1,7 +1,14 @@
 <script lang="ts">
   import type { PlanType } from '../../../src/plan/types.js';
   import type { PlanSnapshot } from '../../../src/watch/index.js';
-  import { getDraft, listPlans, submitDraft, type Draft, type DraftAnswers } from '../lib/api.js';
+  import {
+    getDraft,
+    listPlans,
+    submitDraft,
+    type Draft,
+    type DraftAnswers,
+    type Involvement,
+  } from '../lib/api.js';
   import { copyText, guessType } from '../lib/format.js';
   import { live, onLive } from '../lib/live.svelte.js';
   import { href, linkClick, navigate } from '../lib/router.svelte.js';
@@ -40,13 +47,32 @@
   ] as const;
   type BugKey = (typeof BUG_PROMPTS)[number]['key'];
 
+  const INVOLVEMENT_OPTIONS = [
+    {
+      value: 'all',
+      label: 'I want to make all the design decisions',
+      hint: 'The agent asks about every choice that has real alternatives.',
+    },
+    {
+      value: 'key',
+      label: 'I want to make the key design decisions',
+      hint: 'The agent asks about scope, architecture and UX, and decides the details.',
+    },
+    {
+      value: 'delegate',
+      label: 'I want to delegate the design decisions',
+      hint: "The agent decides everything and asks only when it's stuck.",
+    },
+  ] as const satisfies readonly { value: Involvement; label: string; hint: string }[];
+
   let draft = $state<Draft | undefined>();
   let loadError = $state('');
 
   // Form
   let description = $state('');
   let typeChosen = $state<PlanType | undefined>();
-  let interviewLength = $state(5);
+  let involvement = $state<Involvement>('key');
+  let maxQuestions = $state(10);
   let bug = $state<Record<BugKey, string>>({
     current: '',
     expected: '',
@@ -111,7 +137,8 @@
     const answers: DraftAnswers = {
       type,
       description: description.trim(),
-      interviewLength,
+      involvement,
+      maxQuestions,
       ...(type === 'bugfix'
         ? {
             bug: Object.fromEntries(
@@ -168,11 +195,13 @@
       <dl class="summary">
         <dt>Type</dt>
         <dd>{draft.answers.type === 'bugfix' ? 'Bug' : 'Feature'}</dd>
-        <dt>Interview</dt>
+        <dt>Decisions</dt>
         <dd>
-          {draft.answers.interviewLength === 0
-            ? 'No questions'
-            : `${draft.answers.interviewLength} question${draft.answers.interviewLength > 1 ? 's' : ''}`}
+          {INVOLVEMENT_OPTIONS.find((o) => o.value === draft?.answers?.involvement)?.label ?? ''}
+        </dd>
+        <dt>Questions</dt>
+        <dd>
+          {draft.answers.maxQuestions === 0 ? 'None' : `Up to ${draft.answers.maxQuestions}`}
         </dd>
         <dt>Description</dt>
         <dd class="desc">{draft.answers.description}</dd>
@@ -217,17 +246,30 @@
       </div>
 
       <label class="field length">
-        <span class="label">Interview length</span>
+        <span class="label">Question limit</span>
         <span class="range">
-          <input type="range" min="0" max="20" bind:value={interviewLength} />
-          <output>{interviewLength}</output>
+          <input type="range" min="0" max="20" bind:value={maxQuestions} />
+          <output>{maxQuestions}</output>
         </span>
         <span class="hint">
-          {interviewLength === 0
+          {maxQuestions === 0
             ? 'No questions: the agent writes the plan and stops'
-            : `The agent asks ${interviewLength} question${interviewLength > 1 ? 's' : ''}, one at a time`}
+            : `Up to ${maxQuestions}, one at a time. A guideline: the agent stops sooner if nothing important is left`}
         </span>
       </label>
+    </div>
+
+    <div class="field">
+      <span class="label" id="involvement-label">Involvement</span>
+      <div class="involvement" role="radiogroup" aria-labelledby="involvement-label">
+        {#each INVOLVEMENT_OPTIONS as o (o.value)}
+          <label class="choice" class:selected={involvement === o.value}>
+            <input type="radio" name="involvement" value={o.value} bind:group={involvement} />
+            <span class="choice-label">{o.label}</span>
+            <span class="hint">{o.hint}</span>
+          </label>
+        {/each}
+      </div>
     </div>
 
     {#if type === 'bugfix'}
@@ -350,6 +392,40 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
+  .involvement {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .choice {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 0.5rem;
+    align-items: start;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .choice:hover {
+    border-color: var(--muted);
+  }
+  .choice.selected {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .choice input {
+    margin: 0.2rem 0 0;
+    accent-color: var(--accent);
+  }
+  .choice-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .choice .hint {
+    grid-column: 2;
+  }
   .bug {
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -435,6 +511,7 @@
 
   @media (max-width: 640px) {
     .row,
+    .involvement,
     .bug-grid {
       grid-template-columns: 1fr;
     }

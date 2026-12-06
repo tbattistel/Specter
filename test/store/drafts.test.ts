@@ -9,7 +9,12 @@ import {
 import { tempRepo } from '../helpers/tmp.js';
 
 const root = await tempRepo();
-const answers: DraftAnswers = { type: 'feature', description: 'add dark mode', interviewLength: 5 };
+const answers: DraftAnswers = {
+  type: 'feature',
+  description: 'add dark mode',
+  involvement: 'key',
+  maxQuestions: 5,
+};
 
 describe('drafts', () => {
   it('creates an open draft with the description prefilled', async () => {
@@ -49,9 +54,12 @@ describe('drafts', () => {
 
   it('rejects invalid answers and unknown drafts', async () => {
     const { draft } = await createDraft(root);
-    await expect(submitDraft(root, draft.id, { ...answers, interviewLength: 21 })).rejects.toThrow(
+    await expect(submitDraft(root, draft.id, { ...answers, maxQuestions: 21 })).rejects.toThrow(
       /0 to 20/,
     );
+    await expect(
+      submitDraft(root, draft.id, { ...answers, involvement: 'some' as never }),
+    ).rejects.toThrow(/involvement/);
     await expect(submitDraft(root, draft.id, { ...answers, description: ' ' })).rejects.toThrow(
       /description/,
     );

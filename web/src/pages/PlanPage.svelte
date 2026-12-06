@@ -177,7 +177,9 @@
             <StatusPill status={plan.status} />
             {#if plan.interview.total > 0}
               <span class="muted small">
-                Interview {plan.interview.asked} of {plan.interview.total}
+                {plan.status === 'interviewing'
+                  ? `Question ${Math.min(plan.interview.asked + 1, plan.interview.total)} of up to ${plan.interview.total}`
+                  : `${plan.interview.asked} question${plan.interview.asked === 1 ? '' : 's'} answered`}
               </span>
             {/if}
             {#if listening}<span class="listening">Agent is listening</span>{/if}

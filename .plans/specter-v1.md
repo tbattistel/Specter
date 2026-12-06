@@ -50,14 +50,18 @@ sequenceDiagram
 | You type | What happens |
 |---|---|
 | `/make-plan` | Opens the start page with everything empty. |
-| `/make-plan add dark mode to settings` | Opens the start page with Description filled in, so you usually only set Interview length. |
+| `/make-plan add dark mode to settings` | Opens the start page with Description filled in, so you usually only set Involvement. |
 | **Make plan** button in the app | Opens the start page. After you submit, the page shows "Run `/make-plan` in your agent to continue" with a copy button. `/make-plan` with no text picks up the waiting draft. |
 
 **The start page** fits all input on one page:
 
 - **Type:** Feature or Bug. Guessed from the description; one click to change.
 - **Description:** what you want. Placeholder prompts: what to build, who it's for, what "done" looks like.
-- **Interview length:** how many questions the agent should ask you, 0–20 (default 5; 0 skips the interview).
+- **Involvement:** how many design decisions you want to make yourself:
+  - *I want to make all the design decisions*: the agent asks about every choice with real alternatives.
+  - *I want to make the key design decisions* (default): it asks about scope, architecture and UX, and decides the details.
+  - *I want to delegate the design decisions*: it decides everything and asks only when it's stuck.
+- **Question limit:** an upper bound on questions, 0–20 (default 10; 0 skips the interview). It's a guideline: the agent stops sooner when nothing important is left to ask.
 - **Bug prompts** (shown when Type is Bug; all optional):
   - *What's happening?* (current behavior, error messages)
   - *What should happen instead?* (expected behavior)
@@ -68,9 +72,9 @@ sequenceDiagram
 ### The first draft, then the interview
 
 1. After you submit, the agent reads the repo and writes a **first draft of all three spec sections at once**. The page switches from the start page to the plan automatically.
-2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the plan page**: exactly N questions, one at a time. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
+2. The draft is only the starting point. The agent then runs an **adaptive questionnaire on the plan page**: up to N questions, one at a time, on the decisions your Involvement says you want to make. Each question appears as a card with 2–4 suggested answers to click and a text box for your own answer.
 3. After each answer, the agent edits the spec and then writes **the next logical question based on your answer and the updated plan**. Questions target the biggest remaining gaps or risks. Most of the plan's detail comes from the interview.
-4. While the agent works, the card shows "Thinking about your answer…". The page shows "Question 3 of 8" and briefly highlights each section that changed.
+4. While the agent works, the card shows "Thinking about your answer…". The page shows "Question 3 of up to 8" and briefly highlights each section that changed.
 5. The card also has **Skip** (the agent picks a different question) and **Finish early** (ends the interview).
 6. You can answer in chat instead at any time; the agent accepts either.
 7. When the interview ends, the plan's status becomes **Ready for review**. You can keep refining in chat or with comments, then click **Approve**.
@@ -203,7 +207,7 @@ Depends on: `s-state-cli`
 **Live updates.** A watcher on `.plans/` debounces changes (about 50 ms), reloads and validates the affected plan, and pushes either the new plan model or the validation errors over SSE. A test measures save-to-event time.
 
 **Skills.**
-- `make-plan`: run `specter new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `specter open`; call `specter wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `specter ask`, exactly N questions one at a time, each with 2–4 suggested answers. After every answer: edit the spec, update `interview.asked`, run `specter validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
+- `make-plan`: run `specter new` (passing any text after the command as the description); open the URL in the agent's own browser if it has one, otherwise run `specter open`; call `specter wait` until the form is submitted; read the repo; write the first draft of all three spec sections; then run the interview with `specter ask`, up to N questions one at a time, on the decisions the user's Involvement covers, each with 2–4 suggested answers; stop sooner when nothing important is left. After every answer: edit the spec, update `interview.asked`, run `specter validate`, and only then choose the next question from the answer and the updated plan. On Skip, ask a different question; on Finish early, stop. Accept answers typed in chat too. Set status to Ready for review at the end.
 - Both skills: check `specter inbox` at the start of every turn and act on any comments. Includes the spec-writing rules: EARS criteria, a diagram in every design, tasks sized to about 300k tokens of context, the bug plan rules (regression test first, unchanged-behavior check last), and what makes a good interview question.
 - `open-plan`: run `specter open` (or `specter list --print-url`) and open the URL the same way.
 - `specter install-skills [--claude|--cursor|--codex]` copies the skills to where each agent looks for them, and installs a prompt hook that adds unread inbox comments to your next message where the agent supports one (Claude Code's `UserPromptSubmit`, Cursor's hooks; check Codex).
@@ -224,7 +228,7 @@ Depends on: `s-server-live`
 - Dark theme from CSS variables, with a colourful status palette. Fonts and assets bundled; no CDN.
 - Works in Cursor's, Codex's and Claude Code's built-in browsers: no pop-ups, no new windows, no service workers, no cookie or local-storage dependence, and no horizontal scrolling at 420 px wide.
 - **Plans page:** title, type badge, status, task progress, last update, and a **Make plan** button.
-- **Start page:** Type, Description, Interview length, and the bug prompts when Type is Bug, all on one page with guiding placeholder text. Submitting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
+- **Start page:** Type, Description, Involvement, Question limit, and the bug prompts when Type is Bug, all on one page with guiding placeholder text. Submitting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
 - When the agent writes the first draft, the Start page switches to the Plan page by itself.
 
 - [x] Works with no network connection
