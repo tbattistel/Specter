@@ -12,10 +12,14 @@ const RETRYABLE = new Set(['EPERM', 'EACCES', 'EBUSY']);
  * rename it over the target. A crash at any point leaves either the old or the new file,
  * never a partial one.
  */
-export async function writeFileAtomic(file: string, data: string): Promise<void> {
+export async function writeFileAtomic(
+  file: string,
+  data: string,
+  opts: { mode?: number } = {},
+): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  const fh = await open(tmp, 'w');
+  const fh = await open(tmp, 'w', opts.mode ?? 0o666);
   try {
     await fh.writeFile(data, 'utf8');
     await fh.sync();
@@ -36,8 +40,12 @@ export async function writeFileAtomic(file: string, data: string): Promise<void>
   }
 }
 
-export function writeJsonAtomic(file: string, value: unknown): Promise<void> {
-  return writeFileAtomic(file, JSON.stringify(value, null, 2) + '\n');
+export function writeJsonAtomic(
+  file: string,
+  value: unknown,
+  opts: { mode?: number } = {},
+): Promise<void> {
+  return writeFileAtomic(file, JSON.stringify(value, null, 2) + '\n', opts);
 }
 
 /** Read and parse a JSON file; returns `fallback` if it doesn't exist. */
@@ -181,4 +189,14 @@ export async function poll<T>(
 
 export function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`;
+}
+
+/** True if a process with this ID is running (EPERM means it exists but isn't ours). */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }

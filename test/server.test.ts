@@ -8,6 +8,7 @@ import {
   isHealthy,
   readServerInfo,
   serverInfoFile,
+  serverUrl,
   stopServer,
 } from '../src/server/lifecycle.js';
 import { writeJsonAtomic } from '../src/store/fsutil.js';
@@ -42,7 +43,14 @@ describe('server lifecycle', () => {
     });
     const info = await readServerInfo(root);
     expect(code).toBe(EXIT.OK);
-    expect(out).toEqual([`${info!.url}/`]);
+    expect(out).toEqual([`${info!.url}/?t=${info!.token}`]);
+  });
+
+  it('requires the token over HTTP, and the info file holds it', async () => {
+    const info = (await readServerInfo(root))!;
+    expect(info.token.length).toBeGreaterThan(16);
+    expect((await fetch(`${info.url}/api/health`)).status).toBe(401);
+    expect((await fetch(serverUrl(info, '/api/health'))).status).toBe(200);
   });
 
   it('stop stops it, and a stale info file is replaced on the next start', async () => {

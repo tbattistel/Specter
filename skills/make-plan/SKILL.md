@@ -1,0 +1,56 @@
+---
+name: make-plan
+description: Plan a feature or bug fix with the user on the Specter plan page. Use when the user types /make-plan (any text after it is the description), or asks to plan, spec or design a change before building it.
+---
+
+# /make-plan
+
+You write a spec-driven plan (**Requirements → Design → Tasks** for features, **Bug analysis → Fix design → Tasks** for bugs) in `.plans/<slug>/`, and refine it with the user through a short interview on the Specter plan page. The page updates live as you edit the files. Run every `specter` command from the repo root.
+
+## Every turn
+
+Before anything else, run `specter inbox --all`. Comments the user typed on the page appear there (unless a prompt hook already added them to the message). Act on each one: edit the plan, or answer it in chat.
+
+## 1. Start page
+
+1. Run `specter new --description "<text after /make-plan>"` (leave out `--description` if there was none). It prints the start page URL and a draft ID. If it says the draft was already submitted, skip to step 3.
+2. Open the URL in your own built-in browser if you have one; otherwise run `specter open --draft <draftId>` to open it in the default browser. Say one line: "Fill in the start page, then click Submit."
+3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the description, the interview length N, and for bugs the answers to the bug prompts.
+
+## 2. First draft
+
+1. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
+2. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
+   - `plan.json`: `version: 1`, `id` = slug, `type`, `title`, a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
+   - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
+3. Run `specter validate <slug>` and fix every error before going on.
+4. The start page switches to the plan by itself. If you aren't using your own browser, nothing else is needed; if you opened the start page in your built-in browser, it updates there too.
+
+## 3. Interview (exactly N questions)
+
+Ask one question at a time:
+
+```
+specter ask <slug> --question "<question>" --option "<answer 1>" --option "<answer 2>" [--option ...]
+```
+
+- Give 2–4 suggested answers that are real, distinct choices. The user can also type their own.
+- Exit code 3 means no answer yet: run **the identical command** again. It re-attaches to the same card, so no answer is lost.
+- **Answer:** edit the plan to reflect it (requirements, design and tasks as needed), increase `interview.asked` by one, update `updatedAt`, run `specter validate <slug>` and fix errors. Only then choose the next question, based on this answer and the updated plan.
+- **Skipped:** ask a different question on another topic. It doesn't count toward N.
+- **Finished:** stop the interview.
+- If the user answers in chat instead, treat it exactly like an answer from the page.
+
+Good questions target the biggest remaining gap or risk: scope boundaries, behavior at edge cases, error handling, data and migrations, who the user is, how "done" is measured. Don't ask what the code already tells you. Don't ask two things at once.
+
+When the interview ends (N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or click **Approve**.
+
+## Spec-writing rules
+
+- **Requirements (features):** one `## R<n>: <title>` per user story, with `**User story:** As a …, I want …, so that ….` and acceptance criteria as list items `- **R<n>.<m>** WHEN <event> THE SYSTEM SHALL <response>.` (EARS: `WHEN`, `WHILE`, `IF … THEN`, `WHERE`, or plain `THE SYSTEM SHALL`). Every criterion must be testable.
+- **Bug analysis (bugs):** in `bugfix.md`, the sections `## Current Behavior (Defect)` (`- **C1** WHEN … THEN the system …`), `## Expected Behavior (Correct)` (`- **E1** WHEN … THEN the system SHALL …`), `## Unchanged Behavior (Regression Prevention)` (`- **U1** WHEN … THEN the system SHALL CONTINUE TO …`) and `## Reproduction`.
+- **Design:** start with a ` ```mermaid ` diagram (architecture for features; the broken path for bugs), then data flow, components, interfaces and error handling (features) or root cause and the fix (bugs). Name real files.
+- **Tasks** (in `plan.json`): IDs like `t-add-toggle`, kept stable once written (progress is keyed by ID). Each has `title`, `description`, `dependsOn`, `requirements` (the IDs it covers) and `acceptance` (checks that prove it's done). Every requirement should be covered by a task.
+- **Task size:** each task must fit in one fresh agent session of about 300k tokens of context: reading the plan and the relevant code, writing code and tests, and fixing failures. Split anything bigger.
+- **Bug plans:** the first task writes a failing regression test that reproduces the defect; the last task checks every `U` item still holds.
+- Full format reference: run `specter validate` for exact error messages naming the file, field and task.
