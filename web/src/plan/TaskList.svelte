@@ -85,11 +85,11 @@
     gap: 0.6rem;
   }
   .task {
-    --c: #7b8194;
+    --c: var(--status-draft);
     scroll-margin-top: 4.5rem;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--c);
-    border-radius: 8px;
+    border: var(--line) solid var(--border);
+    border-left: 6px solid var(--c);
+    border-radius: var(--radius) var(--radius) 16px var(--radius);
     padding: 0.6rem 0.85rem 0.7rem;
     background: var(--surface-2);
     min-width: 0;

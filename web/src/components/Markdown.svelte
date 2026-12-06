@@ -50,9 +50,10 @@
     padding-left: 1.4em;
   }
   .md :global(pre) {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--screen);
+    color: var(--screen-ink);
+    border: var(--line) solid var(--border);
+    border-radius: var(--radius);
     padding: 0.7rem 0.9rem;
     overflow-x: auto;
     font-size: 0.85rem;
@@ -87,9 +88,10 @@
   .md :global(.diagram) {
     margin: 0.8em 0;
     padding: 0.8rem;
-    border-radius: 10px;
-    background: var(--surface);
-    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    background: var(--screen);
+    border: var(--line) solid var(--border);
+    box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--screen-line) 18%, transparent);
     overflow-x: auto;
     text-align: center;
     min-height: 3rem;

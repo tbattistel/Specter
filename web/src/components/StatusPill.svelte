@@ -14,9 +14,14 @@
     gap: 0.35rem;
     padding: 0.1rem 0.55rem;
     border-radius: 999px;
-    font-size: 0.8rem;
+    border: 1.5px solid var(--c);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--c);
-    background: color-mix(in srgb, var(--c) 14%, transparent);
+    background: color-mix(in srgb, var(--c) 12%, var(--surface-2));
     white-space: nowrap;
   }
   .pill::before {

@@ -100,22 +100,24 @@
 <style>
   .graph {
     width: 100%;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--bg);
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    background: var(--screen);
+    box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--screen-line) 18%, transparent);
     overflow: hidden;
   }
   .graph :global(.svelte-flow) {
-    --xy-background-color: var(--bg);
-    --xy-edge-stroke: #7c849c;
-    --xy-edge-stroke-width: 1.5;
+    --xy-background-color: var(--screen);
+    --xy-edge-stroke: var(--screen-line);
+    --xy-edge-stroke-width: 2;
   }
   .graph :global(.task-node) {
     --c: var(--status-draft);
-    background: color-mix(in srgb, var(--c) 14%, var(--surface));
-    border: 1.5px solid var(--c);
-    border-radius: 9px;
-    color: var(--fg);
+    background: color-mix(in srgb, var(--c) 14%, var(--screen-2));
+    border: 2px solid var(--c);
+    border-radius: 4px 4px 12px 4px;
+    color: var(--screen-ink);
+    font-weight: 600;
     font-size: 12.5px;
     line-height: 1.25;
     padding: 6px 10px;
@@ -127,10 +129,10 @@
     overflow: hidden;
   }
   .graph :global(.task-node:hover) {
-    filter: brightness(1.2);
+    filter: brightness(1.06);
   }
   .graph :global(.status-pending) {
-    --c: #7b8194;
+    --c: var(--screen-line);
   }
   .graph :global(.status-running) {
     --c: var(--status-in-progress);
@@ -143,12 +145,12 @@
     --c: var(--danger);
   }
   .graph :global(.status-skipped) {
-    --c: #5b6070;
+    --c: #6f7a63;
     opacity: 0.7;
   }
   @keyframes pulse {
     50% {
-      box-shadow: 0 0 0 5px color-mix(in srgb, var(--status-in-progress) 30%, transparent);
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--status-in-progress) 35%, transparent);
     }
   }
   @media (prefers-reduced-motion: reduce) {

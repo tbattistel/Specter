@@ -122,13 +122,6 @@
     width: 100%;
     resize: vertical;
     padding: 0.5rem 0.65rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-  textarea:focus {
-    border-color: var(--accent);
-    outline: none;
   }
   .actions {
     display: flex;

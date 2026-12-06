@@ -152,9 +152,10 @@
 
 <style>
   .qcard {
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-    border-radius: var(--radius);
+    border: var(--line) solid var(--accent-dark);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    border-radius: var(--card-radius);
+    box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent-dark) 55%, var(--shadow));
     padding: 1rem 1.2rem 1.1rem;
     margin-bottom: 0.75rem;
     display: grid;
@@ -168,7 +169,10 @@
   }
   .count {
     color: var(--accent);
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
   .listening {
     color: var(--ok);
@@ -190,9 +194,16 @@
     white-space: normal;
     text-align: left;
     background: var(--surface-2);
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    border-radius: var(--radius);
   }
   .option:hover:not(:disabled) {
     border-color: var(--accent);
+    background: #e2e2dc;
   }
   .own {
     display: grid;
@@ -202,13 +213,6 @@
     width: 100%;
     resize: vertical;
     padding: 0.5rem 0.65rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-  textarea:focus {
-    border-color: var(--accent);
-    outline: none;
   }
   .row {
     display: flex;

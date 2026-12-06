@@ -35,8 +35,9 @@
     padding: 1.1rem 1.25rem 1.25rem;
     margin-bottom: 1.25rem;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    box-shadow: 4px 4px 0 var(--shadow);
     min-width: 0;
   }
   .section-head {
@@ -49,7 +50,10 @@
   }
   .section-head h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
   .flash {
     animation: flash 1.6s ease-out;
@@ -57,11 +61,11 @@
   @keyframes flash {
     0% {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+      box-shadow: 4px 4px 0 var(--accent);
     }
     100% {
       border-color: var(--border);
-      box-shadow: 0 0 0 0 transparent;
+      box-shadow: 4px 4px 0 var(--shadow);
     }
   }
   @media (prefers-reduced-motion: reduce) {

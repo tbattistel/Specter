@@ -1,34 +1,53 @@
-/* Dark theme. Every colour is a variable; one accent colour per status. System fonts only,
-   so nothing loads from a CDN and the page works offline. */
+/* Retro handheld theme: a mid-grey case, dark ink lines, a magenta accent, a navy second
+   accent, and a pale green "screen" for diagrams. Every colour is a variable. System fonts
+   only, so nothing loads from a CDN and the page works offline. */
 :root {
-  color-scheme: dark;
-  --bg: #0d0f15;
-  --surface: #151924;
-  --surface-2: #1c2130;
-  --border: #2a3042;
-  --fg: #e6e8ef;
-  --muted: #8f95a8;
-  --accent: #8b7cff;
-  --accent-fg: #0d0f15;
-  --focus: #b3a8ff;
-  --ok: #4ade80;
-  --danger: #f87171;
-  --warn: #fbbf24;
+  color-scheme: light;
 
-  /* Status palette */
-  --status-draft: #9ca3af;
-  --status-interviewing: #c084fc;
-  --status-ready-for-review: #fbbf24;
-  --status-approved: #4ade80;
-  --status-in-progress: #60a5fa;
-  --status-done: #2dd4bf;
+  /* Case */
+  --bg: #b4b4ae;
+  --surface: #c8c8c2;
+  --surface-2: #d6d6d0;
+  --border: #2a2a36;
+  --line: 2px;
+  --shadow: #8a8a84;
+  --fg: #1d1d29;
+  --muted: #4f4f5f;
+
+  /* Accents */
+  --accent: #9c2a5f;
+  --accent-dark: #6e1b42;
+  --accent-fg: #fbeef4;
+  --navy: #2c3a8c;
+  --focus: #2c3a8c;
+  --ok: #2d6e30;
+  --danger: #a8231c;
+  --warn: #8a5a00;
+
+  /* Screen: diagrams, the task graph, code */
+  --screen: #c5d0a2;
+  --screen-2: #dde5c4;
+  --screen-ink: #1f3119;
+  --screen-line: #3d5a2e;
+
+  /* Status palette (dark enough to read on grey) */
+  --status-draft: #55556a;
+  --status-interviewing: #6a3a9c;
+  --status-ready-for-review: #8a5a00;
+  --status-approved: #2d6e30;
+  --status-in-progress: #2c4fa0;
+  --status-done: #0f6e63;
 
   /* Type badges */
-  --type-feature: #60a5fa;
-  --type-bugfix: #fb7185;
+  --type-feature: #2c3a8c;
+  --type-bugfix: #a8231c;
 
-  --radius: 10px;
+  --radius: 6px;
+  /* The one rounded corner, bottom right, like a handheld's case. */
+  --corner: 26px;
+  --card-radius: var(--radius) var(--radius) var(--corner) var(--radius);
   --gap: 1rem;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   font-family:
     system-ui,
     -apple-system,
@@ -54,11 +73,13 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--navy);
+  font-weight: 500;
   text-decoration: none;
 }
 a:hover {
   text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
@@ -66,11 +87,19 @@ a:hover {
   outline-offset: 2px;
 }
 
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
 h1,
 h2,
 h3 {
   line-height: 1.25;
   margin: 0 0 0.5rem;
+}
+h1 {
+  letter-spacing: -0.01em;
 }
 
 button,
@@ -81,39 +110,66 @@ select {
   color: inherit;
 }
 
+/* Pill buttons with a hard shadow that presses in, like a console's rubber buttons. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  border: var(--line) solid var(--border);
   background: var(--surface-2);
+  box-shadow: 0 3px 0 var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    transform 0.05s,
+    box-shadow 0.05s;
 }
 .btn:hover {
-  border-color: var(--muted);
+  background: #e2e2dc;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--border);
 }
 .btn.primary {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--accent-dark);
   color: var(--accent-fg);
-  font-weight: 600;
+  box-shadow: 0 3px 0 var(--accent-dark);
 }
 .btn.primary:hover {
-  filter: brightness(1.1);
+  background: #b0336d;
+}
+.btn.primary:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--accent-dark);
 }
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: var(--line) solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+/* Small caps-style labels in monospace, like the printing on a console case. */
+.caps {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .muted {
@@ -121,16 +177,35 @@ select {
 }
 
 .error-box {
-  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border-radius: 8px;
+  border: var(--line) solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border-radius: var(--radius);
   padding: 0.6rem 0.8rem;
 }
 
 code {
-  font-family: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
-  font-size: 0.92em;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
   background: var(--surface-2);
-  padding: 0.1em 0.35em;
+  border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  padding: 0.05em 0.35em;
   border-radius: 4px;
+}
+
+/* Text inputs share one look: light inset field, ink border. */
+input:not([type='range']):not([type='radio']):not([type='checkbox']),
+textarea {
+  background: var(--surface-2);
+  border: var(--line) solid var(--border);
+  border-radius: var(--radius);
+}
+input:not([type='range']):not([type='radio']):not([type='checkbox']):focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+textarea::placeholder,
+input::placeholder {
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
 }

@@ -115,7 +115,7 @@ Uncluttered by default: each section opens on a short summary, details (acceptan
 - **Distribution (v1):** GitHub Releases only. Each release has a standalone `specter` binary per platform (no runtime needed) and one-line install scripts for macOS/Linux/WSL and Windows. PyPI and npm come later. Skills call the installed `specter` directly, not `npx`.
 - **HTTP:** Hono, with REST endpoints and server-sent events (SSE).
 - **UI:** Svelte 5 (runes syntax only, enforced by lint), built with Vite. Assets ship prebuilt in the package, work offline and are served from memory.
-- **Diagrams:** the task flowchart is generated from `plan.json` with Svelte Flow and ELK.js, coloured by status. Diagrams in `design.md` and `bugfix.md` are Mermaid with a colourful dark theme, loaded only on pages that have them, behind a `DiagramRenderer` registry.
+- **Diagrams:** the task flowchart is generated from `plan.json` with Svelte Flow and ELK.js, coloured by status. Diagrams in `design.md` and `bugfix.md` are Mermaid in a green "screen" theme, loaded only on pages that have them, behind a `DiagramRenderer` registry.
 - **Maintainability boundaries:** all ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function.
 - **Projects later:** `kind: "project"` and `parentId` are reserved. The UI uses a view registry, so a kanban view can be added later.
 - **Runs live in the server, not the browser tab**, so closing the tab doesn't stop a run. A task succeeds only when the agent ends normally (ACP stopReason `end_turn`) and its last line is a `SPECTER_RESULT` JSON line reporting success.
@@ -220,7 +220,7 @@ Built notes: skills install to `~/.claude/skills`, `~/.cursor/skills` and `~/.ag
 Depends on: `s-server-live`
 
 - Svelte 5 app with three pages: **Plans**, **Start** and **Plan** (the Plan page is filled in by task 5).
-- Dark theme from CSS variables, with a colourful status palette. Fonts and assets bundled; no CDN.
+- Retro handheld theme from CSS variables: mid-grey case, ink lines, magenta and navy accents, a pale green "screen" for diagrams, and a status palette. Fonts and assets bundled; no CDN.
 - Works in Cursor's, Codex's and Claude Code's built-in browsers: no pop-ups, no new windows, no service workers, no cookie or local-storage dependence, and no horizontal scrolling at 420 px wide.
 - **Plans page:** title, type badge, status, task progress, last update, and a **Make plan** button.
 - **Start page:** Title, Requirements, and a footer with Type, Design Involvement, Max questions and Start Plan, all in the top quarter of the screen; Design and Tasks tabs below. Starting saves the draft. If no agent is waiting on the draft, the page shows the "Run `/make-plan` in your agent" message with a copy button.
@@ -238,7 +238,7 @@ Depends on: `s-ui-start`
 
 - One page: header (title, badge, status, "Interview 3 of 8", Approve button), Overview, Requirements or Bug analysis, Design or Fix design, Tasks, with a sticky table of contents.
 - Markdown rendering for lists, tables and code. EARS criteria and file lists are collapsed by default.
-- Mermaid diagrams in the design sections with a colourful dark theme, loaded only when present; an unknown diagram type shows its source.
+- Mermaid diagrams in the design sections in the green "screen" theme, loaded only when present; an unknown diagram type shows its source.
 - **Task flowchart:** `StepGraph` with Svelte Flow and ELK.js (left to right, edges from `dependsOn`), nodes coloured by status (grey pending, blue pulsing running, green succeeded, red failed). Clicking a node jumps to the task. Tasks link to the requirements they cover and back.
 - **Live updates:** apply SSE updates in place, keep scroll position, briefly highlight changed sections, and show a small warning banner with the error when a file is invalid.
 - **Question card:** below the header during the interview: "Question 3 of 8", the question, 2–4 answer buttons, a text box, Skip and Finish early. After answering it shows "Thinking about your answer…" until the next question arrives. Past questions and answers are listed, collapsed, under the card.

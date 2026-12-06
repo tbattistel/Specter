@@ -282,11 +282,16 @@
   .toc a {
     color: var(--muted);
     padding: 0.3rem 0.6rem;
-    border-radius: 6px;
-    border-left: 2px solid var(--border);
+    border-left: 3px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
   .toc a:hover {
     color: var(--fg);
+    border-left-color: var(--accent);
     background: var(--surface);
     text-decoration: none;
   }

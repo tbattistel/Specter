@@ -44,43 +44,70 @@
 
 <style>
   .top {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.8rem 1.25rem 1.1rem;
+    background: var(--surface);
+    border-bottom: var(--line) solid var(--border);
+  }
+  /* Two thin accent stripes, like the lines above a handheld's screen. */
+  .top::after {
+    content: '';
+    position: absolute;
+    left: 1.25rem;
+    right: 1.25rem;
+    bottom: 5px;
+    height: 7px;
+    background: linear-gradient(var(--accent) 0 2px, transparent 2px 5px, var(--navy) 5px 7px);
   }
   .brand {
     color: var(--fg);
-    font-weight: 700;
-    font-size: 1.05rem;
+    font-family: var(--font-mono);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .brand:hover {
     text-decoration: none;
   }
   .logo {
     color: var(--accent);
+    font-style: normal;
   }
   .conn {
-    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
     color: var(--muted);
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
   }
+  /* A power LED: lit while the live connection is up. */
   .conn::before {
     content: '';
-    width: 0.5rem;
-    height: 0.5rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 50%;
-    background: var(--muted);
+    background: #6d6d72;
+    border: 1px solid var(--border);
   }
   .conn.on::before {
-    background: var(--ok);
+    background: #e3262f;
+    box-shadow: 0 0 6px 1px #ff4b52;
   }
   main {
     max-width: 980px;
     margin: 0 auto;
-    padding: 1.25rem 1.25rem 2rem;
+    padding: 1.5rem 1.25rem 2.5rem;
   }
   main.wide {
     max-width: 1220px;
@@ -90,7 +117,11 @@
       padding: 1rem 0.75rem 2rem;
     }
     .top {
-      padding: 0.6rem 0.75rem;
+      padding: 0.6rem 0.75rem 1rem;
+    }
+    .top::after {
+      left: 0.75rem;
+      right: 0.75rem;
     }
   }
 </style>
