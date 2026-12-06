@@ -4,9 +4,9 @@ Specter runs approved tasks with coding agents over the [Agent Client Protocol](
 
 ## Built-in agents
 
-| Name | Command | Notes |
-|---|---|---|
-| `codex` | `codex-acp` | Zed's adapter: `npm i -g @zed-industries/codex-acp` |
+| Name     | Command     | Notes                                                                                       |
+| -------- | ----------- | ------------------------------------------------------------------------------------------- |
+| `codex`  | `codex-acp` | Zed's adapter: `npm i -g @zed-industries/codex-acp`                                         |
 | `cursor` | `agent acp` | Cursor CLI's ACP mode. If your install names the binary `cursor-agent`, override `command`. |
 
 ## Config
@@ -40,14 +40,14 @@ The prompt holds the plan overview, the requirements (or bug analysis) the task 
 SPECTER_RESULT {"status":"success","summary":"..."}
 ```
 
-| Outcome | When |
-|---|---|
-| `succeeded` | stopReason `end_turn` and the last line reports `success` |
-| `failed` | the last line reports `failure`, or another stopReason |
-| `no-result` | `end_turn` without a valid result line |
-| `crashed` | the process failed to start, exited or broke the connection |
+| Outcome     | When                                                                            |
+| ----------- | ------------------------------------------------------------------------------- |
+| `succeeded` | stopReason `end_turn` and the last line reports `success`                       |
+| `failed`    | the last line reports `failure`, or another stopReason                          |
+| `no-result` | `end_turn` without a valid result line                                          |
+| `crashed`   | the process failed to start, exited or broke the connection                     |
 | `timed-out` | no end of turn before the timeout; `session/cancel`, then the process is killed |
-| `cancelled` | stopped by the caller |
+| `cancelled` | stopped by the caller                                                           |
 
 ## Transcripts
 
