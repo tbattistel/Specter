@@ -27,6 +27,7 @@ import {
   waitForResponse,
   type Comment,
   type Draft,
+  type Involvement,
 } from '../store/index.js';
 import { EXIT, UsageError, type Io } from './io.js';
 
@@ -89,13 +90,21 @@ async function listeningWhile<T>(
   }
 }
 
+const INVOLVEMENT_TEXT: Record<Involvement, string> = {
+  all: 'the user wants to make all the design decisions',
+  key: 'the user wants to make the key design decisions',
+  delegate: 'the user delegates the design decisions to you',
+};
+
 function describeDraft(d: Draft): string {
   const a = d.answers;
   if (!a) return '';
   const lines = [
+    `Title: ${a.title}`,
+    `Requirements (written out, or an issue key or link to look up):\n${a.requirements}`,
     `Type: ${a.type}`,
-    `Interview length: ${a.interviewLength}`,
-    `Description:\n${a.description}`,
+    `Involvement: ${a.involvement} (${INVOLVEMENT_TEXT[a.involvement]})`,
+    `Question limit: ${a.maxQuestions} (a guideline: ask fewer when nothing important is left)`,
   ];
   const labels: Record<string, string> = {
     current: "What's happening",

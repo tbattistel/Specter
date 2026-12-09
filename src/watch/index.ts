@@ -53,7 +53,7 @@ export type WatchEvent =
   | { type: 'progress'; slug: string; data: Progress }
   | { type: 'runs'; slug: string; data: { slug: string } }
   /** A run's queue state changed (published by the runner, not the file watcher). */
-  | { type: 'run'; slug: string; data: unknown }
+  | { type: 'run'; slug: string; data: object }
   /** One new transcript entry of a running task (published by the runner). */
   | {
       type: 'transcript';
