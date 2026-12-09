@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { PlanSnapshot } from '../../../src/watch/index.js';
   import type { Progress } from '../../../src/store/progress.js';
   import type { QuestionsState } from '../../../src/store/questions.js';
@@ -15,6 +16,29 @@
   import QuestionCard from '../plan/QuestionCard.svelte';
   import Requirements from '../plan/Requirements.svelte';
   import TaskList from '../plan/TaskList.svelte';
+  import QueueBar from '../plan/QueueBar.svelte';
+  import RunControls from '../plan/RunControls.svelte';
+  import TranscriptDrawer from '../plan/TranscriptDrawer.svelte';
+  import {
+    getAgents,
+    getTranscript,
+    listRuns,
+    runAction,
+    startRun,
+    type AgentInfo,
+    type RunAction,
+    type RunRecord,
+    type TranscriptEntry,
+    type TranscriptEvent,
+  } from '../lib/runApi.js';
+  import {
+    defaultSelection,
+    latestRun,
+    mergeEntries,
+    taskControls,
+    toggleTask,
+    type TaskRunUi,
+  } from '../lib/runs.js';
 
   let { slug }: { slug: string } = $props();
 
@@ -53,6 +77,38 @@
     }
   }
 
+  // ---- runs: the newest run, the task selection, and the transcript drawer
+  let run = $state<RunRecord | undefined>();
+  let agents = $state<AgentInfo[]>([]);
+  let agent = $state<string | undefined>();
+  /** The user's own selection; until they change it, every unfinished task is ticked. */
+  let picked = $state<string[] | undefined>();
+  let starting = $state(false);
+  let runError = $state('');
+  let busy = $state(false);
+  let actionError = $state('');
+  let drawer = $state<{ taskId: string; attempt: number } | undefined>();
+  let entries = $state<TranscriptEntry[]>([]);
+  let transcriptLoading = $state(false);
+  let transcriptError = $state('');
+  /** The drawer follows the running task (after Run, or on opening a running task). */
+  let follow = $state(false);
+
+  async function loadRuns() {
+    try {
+      const [runs, a] = await Promise.all([listRuns(slug), agents.length ? null : getAgents()]);
+      run = latestRun(runs);
+      if (a) {
+        agents = a.agents;
+        agent ??= a.defaultAgent ?? a.agents[0]?.name;
+      }
+      // Reopening the page mid-run shows the running task's live transcript.
+      if (run?.status === 'running' && run.current && !drawer) follow = true;
+    } catch (e) {
+      runError = (e as Error).message;
+    }
+  }
+
   async function load() {
     try {
       detail = await getPlan(slug);
@@ -61,6 +117,9 @@
     } catch (e) {
       error = (e as Error).message;
     }
+    if (detail?.plan && ['approved', 'in-progress', 'done'].includes(detail.plan.json.status))
+      await loadRuns();
+    if (drawer) void openTranscript(drawer.taskId, drawer.attempt);
   }
 
   function applySnapshot(snap: PlanSnapshot) {
@@ -88,6 +147,14 @@
       onLive<Progress & { slug: string }>('progress', (p) => {
         if (p.slug === slug && detail) detail = { ...detail, progress: { tasks: p.tasks } };
       }),
+      onLive<RunRecord>('run', (r) => {
+        if (r.slug !== slug) return;
+        if (!run || r.id === run.id || r.createdAt >= run.createdAt) run = r;
+      }),
+      onLive<TranscriptEvent>('transcript', (t) => {
+        if (t.slug === slug && drawer?.taskId === t.taskId && drawer.attempt === t.attempt)
+          entries = mergeEntries(entries, [t.entry]);
+      }),
     ];
     return () => {
       offs.forEach((off) => off());
@@ -104,6 +171,108 @@
     !!plan && ['draft', 'interviewing', 'ready-for-review'].includes(plan.status),
   );
   const titles = $derived(new Map((plan?.tasks ?? []).map((t) => [t.id, t.title])));
+
+  const canRun = $derived(!!plan && ['approved', 'in-progress', 'done'].includes(plan.status));
+  const runRunning = $derived(run?.status === 'running');
+  const progress = $derived(detail?.progress ?? { tasks: {} });
+  const selected = $derived(picked ?? (plan ? defaultSelection(plan.tasks, progress) : []));
+
+  // Approval happens while the page is open: fetch agents and runs then.
+  $effect(() => {
+    if (canRun && !agents.length) void loadRuns();
+  });
+
+  // Follow the running task in the drawer.
+  $effect(() => {
+    if (!follow || !run || run.status !== 'running' || !run.current) return;
+    const t = run.tasks.find((x) => x.id === run!.current);
+    const attempt = t?.attempt ?? 1;
+    if (drawer?.taskId !== run.current || drawer.attempt !== attempt)
+      untrack(() => void openTranscript(run!.current!, attempt));
+  });
+
+  async function openTranscript(taskId: string, attempt?: number) {
+    const n = attempt ?? progress.tasks[taskId]?.attempts ?? 1;
+    const same = drawer?.taskId === taskId && drawer.attempt === n;
+    drawer = { taskId, attempt: n };
+    if (!same) entries = [];
+    transcriptError = '';
+    transcriptLoading = true;
+    try {
+      const got = await getTranscript(slug, taskId, n);
+      if (drawer?.taskId === taskId && drawer.attempt === n) entries = mergeEntries(got, entries);
+    } catch (e) {
+      if (drawer?.taskId === taskId) transcriptError = (e as Error).message;
+    } finally {
+      transcriptLoading = false;
+    }
+  }
+
+  function showTranscript(taskId: string) {
+    follow = run?.status === 'running' && run.current === taskId;
+    void openTranscript(taskId);
+  }
+
+  function closeTranscript() {
+    drawer = undefined;
+    follow = false;
+    entries = [];
+  }
+
+  async function run_(taskIds: string[]) {
+    starting = true;
+    runError = '';
+    try {
+      run = await startRun(slug, taskIds, agent);
+      picked = undefined;
+      follow = true;
+    } catch (e) {
+      runError = (e as Error).message;
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function act(action: RunAction, taskId?: string) {
+    if (!run) return;
+    busy = true;
+    actionError = '';
+    try {
+      run = await runAction(slug, run.id, action, taskId);
+      if (action === 'retry' || action === 'resume') follow = true;
+    } catch (e) {
+      actionError = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function toggle(id: string, on: boolean) {
+    if (plan) picked = toggleTask(plan.tasks, progress, selected, id, on);
+  }
+
+  const runUi = $derived<TaskRunUi | undefined>(
+    canRun && plan
+      ? {
+          selectable: !runRunning,
+          selected,
+          busy: busy || starting,
+          ontoggle: toggle,
+          controls: (id) => taskControls(run, progress, id),
+          onretry: (id) =>
+            taskControls(run, progress, id).retry === 'run' ? act('retry', id) : run_([id]),
+          onskip: (id) => act('skip', id),
+          ontranscript: showTranscript,
+        }
+      : undefined,
+  );
+  const showQueue = $derived(
+    !!run &&
+      (run.status === 'running' ||
+        run.status === 'paused' ||
+        (run.status === 'cancelled' &&
+          run.tasks.some((t) => t.status !== 'succeeded' && t.status !== 'skipped'))),
+  );
   const toc = $derived([
     { id: 'overview', label: 'Overview' },
     { id: 'requirements', label: isBug ? 'Bug analysis' : 'Requirements' },
@@ -248,10 +417,42 @@
 
         <Section id="tasks" title="Tasks" {slug} target="tasks" flash={flash.tasks}>
           {#if plan.tasks.length}
+            {#if canRun}
+              <RunControls
+                {agents}
+                bind:agent
+                count={selected.length}
+                total={plan.tasks.length}
+                running={runRunning}
+                {starting}
+                error={runError}
+                onrun={() => run_(selected)}
+                onselect={(w) =>
+                  (picked = w === 'none' ? [] : defaultSelection(plan.tasks, progress))}
+              />
+            {/if}
             {#await StepGraph then m}
-              <m.default tasks={plan.tasks} progress={detail.progress} onselect={jumpToTask} />
+              <m.default
+                tasks={plan.tasks}
+                progress={detail.progress}
+                onselect={jumpToTask}
+                selection={canRun
+                  ? { selected, enabled: !runRunning, ontoggle: toggle }
+                  : undefined}
+              />
             {/await}
-            <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} />
+            <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} run={runUi} />
+            {#if run && showQueue}
+              <QueueBar
+                {run}
+                {titles}
+                {busy}
+                error={actionError}
+                oncancel={() => act('cancel')}
+                onresume={() => act('resume')}
+                ontranscript={showTranscript}
+              />
+            {/if}
           {:else}
             <p class="muted">No tasks yet.</p>
           {/if}
@@ -259,6 +460,25 @@
       </div>
     </div>
   {/if}
+{/if}
+
+{#if drawer}
+  {@const dTask = run?.tasks.find((t) => t.id === drawer!.taskId)}
+  <TranscriptDrawer
+    taskId={drawer.taskId}
+    title={titles.get(drawer.taskId) ?? drawer.taskId}
+    attempt={drawer.attempt}
+    attempts={Math.max(drawer.attempt, detail?.progress.tasks[drawer.taskId]?.attempts ?? 0)}
+    {entries}
+    running={runRunning && run?.current === drawer.taskId && dTask?.attempt === drawer.attempt}
+    loading={transcriptLoading}
+    error={transcriptError}
+    onattempt={(n) => {
+      follow = false;
+      void openTranscript(drawer!.taskId, n);
+    }}
+    onclose={closeTranscript}
+  />
 {/if}
 
 <style>

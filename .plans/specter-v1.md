@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–7 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-08 (start page redesign, retro theme, runner)
+**Status:** approved, in progress (tasks 1–8 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-08 (start page redesign, retro theme, runner, run controls)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -281,8 +281,10 @@ Depends on: `s-plan-page`, `s-runner`
 
 Shown once a plan is approved: checkboxes on tasks (list and flowchart), an agent picker, a Run button, a spinner on the running task, checkmarks only on tasks that succeeded, red failed tasks with Retry and Skip, a queue bar when paused, and a transcript drawer that streams live output. Reopening the page restores all of it from the server.
 
-- [ ] Reloading mid-run shows the same running task and the live transcript
-- [ ] Only tasks with status `succeeded` show a checkmark
+- [x] Reloading mid-run shows the same running task and the live transcript
+- [x] Only tasks with status `succeeded` show a checkmark
+
+Built notes: checked in the built-in browser against the mock agent (a crash, a scripted failure, Retry continuing to the next task, Cancel, Resume offered, a reload mid-run, 420 px wide with no horizontal scrolling). Ticking a task also ticks its unfinished dependencies; unticking unticks the tasks that need it. Every unfinished task is ticked until you change the selection. Retry and Skip act inside a paused or cancelled run; a failure outside one gets Retry only, which starts a new run of that task. The transcript drawer follows the running task after Run, Retry or Resume, and on reopening the page mid-run; it lists every attempt. The selection and helpers are in `web/src/lib/runs.ts` (unit-tested in `test/run-ui.test.ts`). Task 8's branch also merges task 5's branch, which wasn't on main yet.
 
 ### 9. `s-e2e`: Automated end-to-end tests
 

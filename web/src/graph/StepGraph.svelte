@@ -7,12 +7,26 @@
   import type { PlanTask } from '../../../src/plan/types.js';
   import type { Progress } from '../../../src/store/progress.js';
   import { layout, NODE_HEIGHT } from './layout.js';
+  import TaskNode from './TaskNode.svelte';
 
   let {
     tasks,
     progress,
     onselect,
-  }: { tasks: PlanTask[]; progress: Progress; onselect: (taskId: string) => void } = $props();
+    selection,
+  }: {
+    tasks: PlanTask[];
+    progress: Progress;
+    onselect: (taskId: string) => void;
+    /** Checkboxes on the nodes, once the plan can run. */
+    selection?: {
+      selected: string[];
+      enabled: boolean;
+      ontoggle: (id: string, on: boolean) => void;
+    };
+  } = $props();
+
+  const nodeTypes = { task: TaskNode };
 
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
@@ -38,6 +52,17 @@
 
   const statusOf = (id: string) => progress.tasks[id]?.status ?? 'pending';
 
+  function nodeData(id: string, label: string) {
+    const sel = selection;
+    return {
+      label,
+      status: statusOf(id),
+      checked: sel ? sel.selected.includes(id) : undefined,
+      selectable: sel?.enabled,
+      ontoggle: (on: boolean) => sel?.ontoggle(id, on),
+    };
+  }
+
   // Re-layout only when the graph's shape changes, not on every progress update.
   const shape = $derived(JSON.stringify(tasks.map((t) => [t.id, t.title, t.dependsOn])));
 
@@ -49,8 +74,9 @@
         const t = snapshot.find((x) => x.id === n.id)!;
         return {
           id: n.id,
+          type: 'task',
           position: { x: n.x, y: n.y },
-          data: { label: t.title },
+          data: untrack(() => nodeData(n.id, t.title)),
           width: n.width,
           height: n.height,
           sourcePosition: Position.Right,
@@ -67,14 +93,17 @@
     });
   });
 
-  // Progress changes recolour nodes in place.
+  // Progress and selection changes update nodes in place.
   $effect(() => {
     const p = progress;
+    void selection?.selected;
+    void selection?.enabled;
     const current = untrack(() => nodes);
     if (!current.length) return;
     nodes = current.map((n) => ({
       ...n,
       class: `task-node status-${p.tasks[n.id]?.status ?? 'pending'}`,
+      data: nodeData(n.id, (n.data as { label: string }).label),
     }));
   });
 </script>
@@ -83,6 +112,7 @@
   <SvelteFlow
     {nodes}
     {edges}
+    {nodeTypes}
     bind:viewport
     nodesDraggable={false}
     nodesConnectable={false}
@@ -107,6 +137,8 @@
     overflow: hidden;
   }
   .graph :global(.svelte-flow) {
+    /* Svelte Flow asks for "light dark", which draws checkboxes dark on a dark-mode OS. */
+    color-scheme: light;
     --xy-background-color: var(--screen);
     --xy-edge-stroke: var(--screen-line);
     --xy-edge-stroke-width: 2;

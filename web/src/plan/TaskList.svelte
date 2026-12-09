@@ -4,18 +4,21 @@
   import CommentButton from '../components/CommentButton.svelte';
   import Markdown from '../components/Markdown.svelte';
   import { reqAnchor, taskAnchor } from '../lib/coverage.js';
+  import type { TaskRunUi } from '../lib/runs.js';
 
   let {
     slug,
     tasks,
     progress,
     titles,
+    run,
   }: {
     slug: string;
     tasks: PlanTask[];
     progress: Progress;
     /** Task titles by ID, for dependency links. */
     titles: Map<string, string>;
+    run?: TaskRunUi;
   } = $props();
 
   const LABEL: Record<string, string> = {
@@ -30,11 +33,27 @@
 <ol class="tasks">
   {#each tasks as t, i (t.id)}
     {@const st = progress.tasks[t.id]?.status ?? 'pending'}
+    {@const attempts = progress.tasks[t.id]?.attempts ?? 0}
+    {@const ctl = run?.controls(t.id)}
     <li class="task status-{st}" id={taskAnchor(t.id)} tabindex="-1">
       <header>
+        {#if run}
+          <input
+            type="checkbox"
+            class="pick"
+            checked={run.selected.includes(t.id)}
+            disabled={!run.selectable}
+            aria-label="Run {t.title}"
+            onchange={(e) => run.ontoggle(t.id, e.currentTarget.checked)}
+          />
+        {/if}
         <span class="num">{i + 1}</span>
         <h3>{t.title}</h3>
-        <span class="state">{LABEL[st] ?? st}</span>
+        <span class="state">
+          {#if st === 'running'}<span class="spinner" aria-hidden="true"></span>{/if}
+          {#if st === 'succeeded'}<span class="check" aria-hidden="true">✓</span>{/if}
+          {LABEL[st] ?? st}
+        </span>
       </header>
       <div class="body">
         <Markdown source={t.description} />
@@ -67,10 +86,37 @@
             </ul>
           </details>
         {/if}
-        {#if progress.tasks[t.id]?.error}
+        {#if progress.tasks[t.id]?.error && st === 'failed'}
           <p class="error">{progress.tasks[t.id]?.error}</p>
         {/if}
-        <CommentButton {slug} target={t.id} />
+        <div class="actions">
+          {#if run && ctl?.retry}
+            <button
+              class="btn small"
+              type="button"
+              disabled={run.busy}
+              onclick={() => run.onretry(t.id)}
+            >
+              Retry
+            </button>
+          {/if}
+          {#if run && ctl?.skip}
+            <button
+              class="btn small"
+              type="button"
+              disabled={run.busy}
+              onclick={() => run.onskip(t.id)}
+            >
+              Skip
+            </button>
+          {/if}
+          {#if run && attempts > 0}
+            <button class="link" type="button" onclick={() => run.ontranscript(t.id)}>
+              {st === 'running' ? 'Live transcript' : 'Transcript'}
+            </button>
+          {/if}
+          <CommentButton {slug} target={t.id} />
+        </div>
       </div>
     </li>
   {/each}
@@ -165,6 +211,61 @@
   details ul {
     margin: 0.3rem 0 0;
     padding-left: 1.3rem;
+  }
+  .pick {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: var(--accent);
+    align-self: center;
+    flex: none;
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .check {
+    font-weight: 700;
+  }
+  .spinner {
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 2px solid var(--c);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+  }
+  .btn.small {
+    padding: 0.2rem 0.75rem;
+    font-size: 0.72rem;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--navy);
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
   }
   .error {
     color: var(--danger);

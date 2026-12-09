@@ -8,6 +8,8 @@ export type LiveEventType =
   | 'inbox'
   | 'progress'
   | 'runs'
+  | 'run'
+  | 'transcript'
   | 'draft'
   | 'listening';
 
@@ -34,6 +36,8 @@ const TYPES: LiveEventType[] = [
   'inbox',
   'progress',
   'runs',
+  'run',
+  'transcript',
   'draft',
   'listening',
 ];
