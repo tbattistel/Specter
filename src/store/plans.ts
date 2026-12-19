@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { loadPlan } from '../plan/load.js';
+import type { PlanStatus, PlanType } from '../plan/types.js';
 import { plansDir } from './paths.js';
 import { getProgress } from './progress.js';
 
@@ -20,10 +21,12 @@ export interface PlanSummary {
   path: string;
   valid: boolean;
   title?: string;
-  type?: string;
-  status?: string;
+  type?: PlanType;
+  status?: PlanStatus;
   tasks: { total: number; succeeded: number };
   updatedAt?: string;
+  /** The start-page draft the plan came from. */
+  draftId?: string;
 }
 
 export async function listPlans(r: string): Promise<PlanSummary[]> {
@@ -59,6 +62,7 @@ export async function listPlans(r: string): Promise<PlanSummary[]> {
           succeeded: tasks.filter((t) => progress.tasks[t.id]?.status === 'succeeded').length,
         },
         updatedAt: plan?.json.updatedAt ?? mtime,
+        ...(plan?.json.draftId ? { draftId: plan.json.draftId } : {}),
       };
     }),
   );

@@ -39,19 +39,19 @@ Every command accepts `--json` (machine-readable output) and `--root <dir>` (rep
 
 One server per repo on `127.0.0.1` and a random port; under WSL it also listens on the WSL VM's IP address. Every request needs the server's token, as `?t=<token>` or an `X-Specter-Token` header; the URLs the CLI prints include it. Without it the server answers 401. Built JS and CSS under `/assets/` are public.
 
-| Endpoint                                                      | What it does                                                                    |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `GET /api/health`                                             | Version, root and process ID                                                    |
-| `GET /api/plans`                                              | Plan summaries (as `specter list --json`)                                       |
-| `GET /api/plans/:slug`                                        | The plan, validation issues, progress, questions, unread count, agent listening |
-| `POST /api/plans/:slug/approve`                               | Set status to `approved` (only a valid plan that isn't approved yet)            |
-| `POST /api/plans/:slug/questions/:id`                         | `{ "action": "answer", "answer": "…" }`, `{ "action": "skip" }` or `"finish"`   |
-| `POST /api/plans/:slug/comments`                              | `{ "target": "R1.2", "text": "…" }`: save to the inbox                          |
-| `GET /api/plans/:slug/progress`, `/questions`                 | State files                                                                     |
-| `GET /api/plans/:slug/runs[/:runId]`, `/transcripts/:task/:n` | Runs and transcripts (written by the runner)                                    |
-| `POST /api/drafts`, `GET /api/drafts/:id`                     | Create (the **Make plan** button) or read a draft                               |
-| `POST /api/drafts/:id/submit`                                 | `{ "answers": { "type", "description", "interviewLength", "bug"? } }`           |
-| `GET /api/events`                                             | Server-sent events, below                                                       |
+| Endpoint                                                      | What it does                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `GET /api/health`                                             | Version, root and process ID                                                                |
+| `GET /api/plans`                                              | Plan summaries (as `specter list --json`)                                                   |
+| `GET /api/plans/:slug`                                        | The plan, validation issues, progress, questions, unread count, agent listening             |
+| `POST /api/plans/:slug/approve`                               | Set status to `approved` (only a valid plan that isn't approved yet)                        |
+| `POST /api/plans/:slug/questions/:id`                         | `{ "action": "answer", "answer": "…" }`, `{ "action": "skip" }` or `"finish"`               |
+| `POST /api/plans/:slug/comments`                              | `{ "target": "R1.2", "text": "…" }`: save to the inbox                                      |
+| `GET /api/plans/:slug/progress`, `/questions`                 | State files                                                                                 |
+| `GET /api/plans/:slug/runs[/:runId]`, `/transcripts/:task/:n` | Runs and transcripts (written by the runner)                                                |
+| `POST /api/drafts`, `GET /api/drafts/:id`                     | Create (the **Make plan** button) or read a draft                                           |
+| `POST /api/drafts/:id/submit`                                 | `{ "answers": { "type", "title", "requirements", "involvement", "maxQuestions", "bug"? } }` |
+| `GET /api/events`                                             | Server-sent events, below                                                                   |
 
 **Live updates.** The server watches `.plans/` (file events, plus a 1-second rescan for filesystems that miss them, such as WSL's `/mnt`), waits about 50 ms for a burst of writes to settle, then sends:
 

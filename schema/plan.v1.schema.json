@@ -22,6 +22,11 @@
       "type": "string",
       "description": "Reserved for projects. Not used in v1."
     },
+    "draftId": {
+      "type": "string",
+      "pattern": "^d_[a-z0-9]+$",
+      "description": "The start-page draft this plan came from (printed by specter new); lets the start page switch to the plan."
+    },
     "type": { "type": "string", "enum": ["feature", "bugfix"] },
     "title": { "type": "string", "minLength": 1 },
     "overview": {

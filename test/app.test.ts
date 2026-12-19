@@ -166,8 +166,10 @@ describe('drafts API', () => {
     ).toBe(false);
     const answers = {
       type: 'bugfix',
-      description: 'Crash',
-      interviewLength: 2,
+      title: 'Crash',
+      requirements: 'Crash',
+      involvement: 'key',
+      maxQuestions: 2,
       bug: { current: 'boom' },
     };
     const waiting = waitForDraft(root, id, 5000);
@@ -242,7 +244,7 @@ describe('live updates', () => {
     await stop();
     const listening = events.find((e) => e.event === 'listening')?.data as { plans: string[] };
     expect(listening.plans).toEqual([SLUG]);
-    expect(events.find((e) => e.event === 'inbox')?.data).toEqual({ unread: 1 });
+    expect(events.find((e) => e.event === 'inbox')?.data).toEqual({ unread: 1, slug: SLUG });
   });
 
   it('pushes draft events', async () => {
@@ -254,7 +256,13 @@ describe('live updates', () => {
     );
     await sleep(100);
     await post(`/api/drafts/${draft.id}/submit`, {
-      answers: { type: 'feature', description: 'd', interviewLength: 0 },
+      answers: {
+        type: 'feature',
+        title: 't',
+        requirements: 'd',
+        involvement: 'delegate',
+        maxQuestions: 0,
+      },
     });
     const events = await pending;
     expect(events.at(-1)?.data).toMatchObject({

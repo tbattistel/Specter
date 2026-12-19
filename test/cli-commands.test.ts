@@ -37,13 +37,16 @@ describe('new + wait', () => {
 
     await submitDraft(root, draftId, {
       type: 'bugfix',
-      description: 'crash on login',
-      interviewLength: 3,
+      title: 'Login crash',
+      requirements: 'crash on login',
+      involvement: 'all',
+      maxQuestions: 3,
       bug: { current: 'blank page', reproduce: '1. log in' },
     });
     const got = await run('wait', draftId);
     expect(got.code).toBe(EXIT.OK);
     expect(got.out).toContain('Type: bugfix');
+    expect(got.out).toContain('Title: Login crash');
     expect(got.out).toContain("What's happening:\nblank page");
   });
 });
