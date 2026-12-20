@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–8 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-08 (start page redesign, retro theme, runner, run controls)
+**Status:** approved, in progress (tasks 1–9 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-20 (end-to-end tests)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -248,7 +248,7 @@ Depends on: `s-ui-start`
 - [x] Answering a question card returns the answer to a waiting `specter ask`, and the next card appears when the agent asks it
 - [x] The question card and comment box are fully usable by keyboard and at 420 px wide
 - [x] A 20-task plan lays out without overlapping nodes
-- [ ] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide (moved to task 9, which adds Playwright)
+- [x] A screenshot test of the example feature plan and bug plan at 1280 px and 420 px wide (done in task 9)
 
 Built notes: measured in the built-in browser, a `design.md` save reached the page in 68 ms and the Design highlight started at 84 ms, with the scroll position unchanged. The question card and comment box were driven by keyboard only at 420 px (no horizontal scrolling). The layout test (`test/plan-page.test.ts`) checks a 20-task plan for overlaps. Markdown is rendered with marked and sanitized with DOMPurify. Mermaid, Svelte Flow and ELK.js load lazily; the main bundle is about 65 KB gzipped. The flowchart fits the width down to 60% zoom; wider graphs pan. Per-plan SSE events now include the plan's `slug`.
 
@@ -300,7 +300,9 @@ Playwright tests against a real server, a scripted fake agent (a test script tha
 - a single run, a batch run, a failure then retry,
 - closing and reopening the tab mid-run, restarting the server mid-run.
 
-- [ ] All cases pass in CI on ubuntu, macOS and Windows
+- [x] All cases pass in CI on ubuntu, macOS and Windows
+
+Built notes: `npm run test:e2e` (`playwright test`, after `npm run build`) runs 12 tests in Chromium; CI installs Chromium with `npx playwright install --with-deps chromium`, runs them after the unit tests and uploads the HTML report, screenshots included, as an artifact. They took 32 s on ubuntu, 49 s on Windows and about 2 minutes on macOS. The fake agent is `test/e2e/agent.ts`: it runs the built CLI with `--json` (`new`, `wait`, `ask`, `inbox`, `open --print-url`, `stop`) and writes plan files from the examples with atomic renames. Each test gets its own temp repo, `SPECTER_HOME` and server, stopped afterwards. Runs use the mock ACP agent through `.plans/specter.config.json`, with `MOCK_ACP_SCRIPT` for per-task failures and hangs and `MOCK_ACP_DELAY_MS` to keep a task running while the tab is closed. The restart test stops the server with `specter stop` mid-run, opens the page from the new server's link (the token changes), and checks the interrupted task is failed and Resume finishes it. The screenshot tests attach full-page screenshots to the report but don't compare pixels, since fonts differ across the three operating systems; they check that every section heading, the Mermaid diagram and the flowchart render and that nothing scrolls sideways. Also fixed a race in `test/app.test.ts` that failed once on Windows: the invalid-file test took the first `plan` event, which could be the previous test's valid one.
 
 ### 10. `s-release`: Standalone binaries and GitHub Releases
 Depends on: `s-e2e`
