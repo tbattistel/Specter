@@ -21,9 +21,9 @@ Each plan is stored in its own folder:
   design.md          design or fix design, with diagrams
 ```
 
-## Install (planned)
+## Install
 
-Specter will ship through **GitHub Releases** as a standalone `specter` binary per platform. No Node or Python needed.
+Specter ships through **GitHub Releases** as a standalone `specter` binary per platform (Windows x64, macOS Apple silicon and Intel, Linux x64 and arm64). No Node or Python needed.
 
 macOS / Linux / WSL:
 
@@ -37,19 +37,21 @@ Windows (PowerShell):
 irm https://github.com/tbattistel/Specter/releases/latest/download/install.ps1 | iex
 ```
 
-The script downloads the right binary, checks its checksum, puts it on your PATH and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade. PyPI (`uv tool install`) and npm may come later.
+The script downloads the right binary, checks it against the release's `SHA256SUMS`, puts it on your PATH (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\specter` on Windows) and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade in place. `specter --version` shows the version and the commit it was built from.
 
-## Status (2026-12-20)
+No release is published yet. The `latest` links above start working with the first full release (v0.1.0); release candidates are pre-releases, installed with their own links, for example `curl -fsSL https://github.com/tbattistel/Specter/releases/download/v0.1.0-rc.1/install.sh | sh -s -- v0.1.0-rc.1`. Each release's notes show the exact commands. PyPI (`uv tool install`) and npm may come later. How releases are built is in [`docs/releasing.md`](docs/releasing.md).
 
-**Tasks 1–9 are done:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages the live one-page plan view, the ACP client and agent registry, the server's run queue, run controls on the plan page (pick tasks and an agent, Run, Retry, Skip, Cancel, Resume, and a live transcript), and Playwright end-to-end tests that run in CI on Linux, macOS and Windows. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md) and [`docs/agents.md`](docs/agents.md).
+## Status (2026-12-21)
 
-- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way; **next is task 10** (standalone binaries and GitHub Releases).
+**Tasks 1–10 are built:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages the live one-page plan view, the ACP client and agent registry, the server's run queue, run controls on the plan page (pick tasks and an agent, Run, Retry, Skip, Cancel, Resume, and a live transcript), Playwright end-to-end tests that run in CI on Linux, macOS and Windows, and the release pipeline: standalone binaries, install scripts, `specter update` and a tag-triggered GitHub Releases workflow. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md) and [`docs/agents.md`](docs/agents.md) and [`docs/releasing.md`](docs/releasing.md).
+
+- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way. Task 10 is built and tested by a release dry run; **next is its first release candidate** (pushing a `v0.1.0-rc.1` tag publishes it), then task 11 (smoke tests and docs) using that release.
 - After task 5, the start page was redesigned (Title, Requirements, a one-line footer with Type, Design Involvement and Max questions, then Design and Tasks tabs that fill in live), and the UI moved to a retro handheld theme (grey case, ink lines, magenta and navy accents, a green "screen" for diagrams).
 
 ### Picking this back up
 
-- **Branches:** tasks 1–8 are on `main`. Task 9 is in pull request #7. Start task 10 from `main` once #7 is merged.
-- **Check everything:** `npm run build && npm test && npm run lint && npm run typecheck && npm run format:check`, then `npm run test:e2e` (the first time, run `npx playwright install chromium`).
+- **Branches:** tasks 1–9 are on `main`. Task 10 is in a pull request from `claude/task-10-release`. Push the release candidate tag from `main` once it's merged.
+- **Check everything:** `npm run build && npm test && npm run lint && npm run typecheck && npm run format:check`, then `npm run test:e2e` (the first time, run `npx playwright install chromium`). `npm run build:binary` builds the standalone binary for this machine into `dist/binary/`; `node scripts/smoke-binary.mjs dist/binary/<file>` smoke tests it.
 - **See the UI:** `npm run build`, then in a scratch git repo with the example plans copied into `.plans/`, run `node <specter>/dist/src/cli/index.js open --print-url` (or `new` for a start page) and open the URL.
 - **Try the real workflow (not done yet):** `npm link` here, then `specter install-skills --claude`, then type `/make-plan <idea>` in a new Claude Code session. This adds skills to `~/.claude/skills` and a `UserPromptSubmit` hook to `~/.claude/settings.json`; delete those to undo.
 - **Not verified yet:** the make-plan skill running inside a live agent session, the Claude Code hook in a live session, Cursor's hook format, the WSL dual-address server, and runs with real Codex or Cursor agents (only the mock ACP agent so far).
@@ -79,7 +81,7 @@ The script downloads the right binary, checks its checksum, puts it on your PATH
 
 ## Next steps
 
-Build the remaining tasks below, in order. Next: Task 10 (release), then 11 (smoke tests and docs).
+Build the remaining tasks below, in order. Next: the task 10 release candidate, then task 11 (smoke tests and docs).
 
 Each task is sized to fit in **one agent session of about 300k tokens of context**, including reading the plan and existing code, writing the code and tests, and fixing failures. A fresh agent should be able to complete each task with only the plan and the repo as context.
 

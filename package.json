@@ -27,7 +27,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:binary": "vite build && node scripts/build-binary.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.1",
@@ -43,12 +44,14 @@
     "@xyflow/svelte": "^2.0.3",
     "dompurify": "^3.5.1",
     "elkjs": "^0.12.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
     "marked": "^18.4.0",
     "mermaid": "^12.4.1",
+    "postject": "^1.0.0-alpha.6",
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.60.2",

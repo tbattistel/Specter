@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
+import { isStandalone } from '../embedded.js';
 import { VERSION } from '../version.js';
 import { detectWsl, wslVmIp } from '../launch/index.js';
 import { poll, processAlive, readJson, withLock, writeJsonAtomic } from '../store/fsutil.js';
@@ -165,12 +166,7 @@ export async function runServer(
  * (in development and tests) the TypeScript source through tsx.
  */
 export async function selfCommand(args: string[]): Promise<{ command: string; args: string[] }> {
-  try {
-    const sea = await import('node:sea');
-    if (sea.isSea()) return { command: process.execPath, args };
-  } catch {
-    // node:sea is unavailable on this Node version; not a standalone binary
-  }
+  if (isStandalone()) return { command: process.execPath, args };
   const builtEntry = fileURLToPath(new URL('../cli/index.js', import.meta.url));
   if (existsSync(builtEntry)) return { command: process.execPath, args: [builtEntry, ...args] };
   // Development: run the TypeScript source through tsx, resolved from this package so it

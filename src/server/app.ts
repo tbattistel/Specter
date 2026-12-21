@@ -26,6 +26,7 @@ import {
   type DraftAnswers,
 } from '../store/index.js';
 import { PlanWatcher, unreadCount, type WatchEvent } from '../watch/index.js';
+import { embeddedFile } from '../embedded.js';
 import { VERSION } from '../version.js';
 
 export interface AppOptions {
@@ -110,19 +111,25 @@ export function createApp(opts: AppOptions): ServerApp {
     onEvent: (e) => watcher.publish(e),
   });
   const started = Promise.all([opts.watcher ? undefined : watcher.start(), runner.start()]);
-  const webDir = opts.webDir ?? findWebDir();
+  // The UI comes from opts.webDir, the standalone binary's embedded files, or dist/web.
+  const webDir = opts.webDir ?? (embeddedFile('web/index.html') ? undefined : findWebDir());
+  const embedded = !opts.webDir && !webDir;
   const pingMs = opts.pingMs ?? 15_000;
   const app = new Hono();
   // The built UI is read once and served from memory.
   const files = new Map<string, Promise<Buffer | undefined>>();
-  const webFile = (abs: string) => {
-    if (!files.has(abs))
+  /** A UI file by its path under the web folder, like "index.html" or "assets/x.js". */
+  const webFile = (rel: string) => {
+    if (!files.has(rel))
       files.set(
-        abs,
-        readFile(abs).catch(() => undefined),
+        rel,
+        embedded
+          ? Promise.resolve(embeddedFile(`web/${rel}`))
+          : readFile(path.join(webDir!, rel)).catch(() => undefined),
       );
-    return files.get(abs)!;
+    return files.get(rel)!;
   };
+  const hasWeb = embedded ? !!embeddedFile('web/index.html') : !!webDir;
 
   app.onError((err, c) => {
     if (err instanceof HttpError || err instanceof RunError)
@@ -135,14 +142,14 @@ export function createApp(opts: AppOptions): ServerApp {
 
   // Built JS/CSS carry no data, and browsers fetch them without the token.
   app.get('/assets/*', async (c) => {
-    if (!webDir) return c.notFound();
+    if (!hasWeb) return c.notFound();
     const rel = c.req.path.slice(1);
-    const file = path.resolve(webDir, rel);
-    if (!file.startsWith(path.resolve(webDir, 'assets') + path.sep)) return c.notFound();
-    const body = await webFile(file);
+    // Only plain names directly in assets/: no "..", backslashes or nested folders.
+    if (!/^assets\/[\w.-]+$/.test(rel) || rel.includes('..')) return c.notFound();
+    const body = await webFile(rel);
     if (!body) return c.notFound();
     return c.body(new Uint8Array(body), 200, {
-      'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
+      'content-type': MIME[path.extname(rel)] ?? 'application/octet-stream',
       'cache-control': 'public, max-age=31536000, immutable',
     });
   });
@@ -394,7 +401,7 @@ export function createApp(opts: AppOptions): ServerApp {
 
   // ---- pages: the single-page app handles /, /plans/:slug and /start/:draftId
   app.get('*', async (c) => {
-    const html = webDir ? await webFile(path.join(webDir, 'index.html')) : undefined;
+    const html = hasWeb ? await webFile('index.html') : undefined;
     // Pages carry the token in their URL, so they must not be cached or sent as a referrer.
     return c.html(html ? html.toString('utf8') : PLACEHOLDER, 200, {
       'cache-control': 'no-store',
