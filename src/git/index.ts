@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -86,16 +86,25 @@ export async function snapshot(
   const index = path.join(tmp, 'index');
   try {
     const real = path.resolve(root, (await git(root, ['rev-parse', '--git-path', 'index'])).trim());
-    // Starting from the real index lets git reuse its stat cache: fast on big repos.
-    await copyFile(real, index).catch(() => undefined);
+    // Starting from the real index lets git reuse its stat cache: fast on big repos. The
+    // copy keeps the original's timestamps, or git's check for "racily clean" entries
+    // (files changed in the same second the index was written) would trust stale stat data.
+    try {
+      await copyFile(real, index);
+      const st = await stat(real);
+      await utimes(index, st.atime, st.mtime);
+    } catch {
+      await rm(index, { force: true });
+    }
     const env = { ...IDENTITY, GIT_INDEX_FILE: index };
     const excludes: string[] = [];
     for (const abs of opts.exclude ?? []) {
       const rel = path.relative(root, abs);
       if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      const posix = rel.split(path.sep).join('/');
       // git refuses to name an ignored path, even to exclude it; it's left out anyway.
-      if (await isIgnored(root, rel)) continue;
-      excludes.push(`:(exclude)${rel.split(path.sep).join('/')}`);
+      if (await isIgnored(root, posix)) continue;
+      excludes.push(`:(exclude)${posix}`);
     }
     await git(root, ['add', '-A', '--', '.', ...excludes], { env });
     const tree = (await git(root, ['write-tree'], { env })).trim();

@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -103,6 +103,26 @@ describe('checkpoints around task attempts', () => {
     expect(done).toMatchObject({ commits: 1 });
     const { before, after } = done as { before: string; after: string };
     expect(await changedPaths(root, before, after)).toEqual(['a.txt']);
+  });
+
+  it('sees a same-size edit made in the same second as the commit (racy git)', async () => {
+    const { finishCheckpoint } = await import('../src/runner/checkpoint.js');
+    for (let i = 0; i < 5; i++) {
+      const root = await tempGitRepo(async (r) => {
+        await writeFile(path.join(r, 'v.ts'), 'export const v = 1;\n');
+      });
+      const file = path.join(root, 'v.ts');
+      const { mtime } = await stat(file);
+      const cp = await startCheckpoint(root, SLUG, T1, 1);
+      // Same size and same mtime as the index entry: only git's racy check can tell.
+      await writeFile(file, 'export const v = 2;\n');
+      await utimes(file, mtime, mtime);
+      const done = (await finishCheckpoint(root, SLUG, T1, 1, cp)) as {
+        before: string;
+        after: string;
+      };
+      expect(await changedPaths(root, done.before, done.after)).toEqual(['v.ts']);
+    }
   });
 
   it('works in a repo with no commits and no user identity', async () => {
