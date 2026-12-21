@@ -19,6 +19,8 @@ Releases are GitHub Releases. Each one has a standalone `specter` binary per pla
 3. The built UI (`web/…`) and the skills (`skills/…`) are embedded as SEA assets, with `index.json` listing them. At run time `src/embedded.ts` reads them: the server serves the UI from memory and `install-skills` writes the skills from there.
 4. The blob is injected into a copy of the running Node binary with postject. On macOS the signature is removed first and an ad-hoc one added afterwards.
 
+**Intel Macs are the exception.** Node doesn't support single executables on macOS x64: the injected binary is refused by dyld at launch ("unsupported thread-local, larger than 4GB"), and Node's own docs list macOS as arm64 only. So `specter-darwin-x64` is built with `bun build --compile` (Bun 1.4.5 in the workflow) from the same source: the build writes an entry that puts the assets, base64 encoded, in `globalThis.__SPECTER_ASSETS__` and then loads the CLI, and `src/embedded.ts` reads from there instead of node:sea. `SPECTER_BUILD_WITH=bun` builds this way on any platform; it passes the same smoke and install tests on Linux.
+
 The binary embeds the Node that built it, so the release workflow uses Node 24. It is a little over 100 MB. The server and ACP agents are started as child processes of the binary itself, the same as with the npm build.
 
 `node scripts/smoke-binary.mjs <binary> [<version>]` checks a binary with no Node on its PATH: `--version`, `validate` on both example plans, starting the server and fetching the UI and a script, running one task through the mock ACP agent, `install-skills`, and `stop`. `SPECTER_E2E_BINARY=<binary> npm run test:e2e` runs the end-to-end tests against it.
