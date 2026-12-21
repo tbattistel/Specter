@@ -111,8 +111,11 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The checks are skipped on pull requests, and a skipped job would skip everything after
+  # it, so these jobs say to run unless something failed.
   assemble:
     needs: build
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -148,6 +151,7 @@ jobs:
 
   install-test:
     needs: assemble
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -188,7 +192,7 @@ jobs:
 
   publish:
     needs: install-test
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !failure() && !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
