@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** approved, in progress (tasks 1–9 done) · **Created:** 2026-12-01 · **Updated:** 2026-12-20 (end-to-end tests)
+**Status:** approved, in progress (tasks 1–11 built; real-agent smoke tests and the first release still open) · **Created:** 2026-12-01 · **Updated:** 2026-12-21 (smoke tests and docs)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -212,7 +212,7 @@ Depends on: `s-state-cli`
 - [x] Saving a plan file produces an SSE event in under 300 ms
 - [x] Saving an invalid file produces an error event naming the file, and the last valid plan stays available
 - [x] The installer can be run repeatedly without side effects and prints where it wrote files
-- [ ] In Claude Code, a comment saved on the page appears in the agent's context on the next message through the installed hook (the hook's output is unit-tested; not yet checked in a live Claude Code session)
+- [ ] In Claude Code, a comment saved on the page appears in the agent's context on the next message through the installed hook (the hook's output is unit-tested and was checked by running it as Claude Code does in task 11; not yet seen in a live Claude Code session)
 
 Built notes: skills install to `~/.claude/skills`, `~/.cursor/skills` and `~/.agents/skills` (Codex). The `UserPromptSubmit` hook goes in `~/.claude/settings.json` and `~/.codex/hooks.json` (Codex asks the user to approve it with `/hooks`). Cursor's hook docs couldn't be checked, so Cursor relies on the skill telling the agent to run `specter inbox` each turn. `specter open --draft <id>` opens a start page. Until task 4, the server serves a placeholder page if the UI isn't built.
 
@@ -338,9 +338,13 @@ Depends on: `s-release`
 - [ ] Every agent × OS combination is recorded as pass, as fail with a link to an issue, or as N/A with a reason
 - [ ] A new user can go from the one-line install to an approved plan by following only the README
 
+Built notes: no release was published (the `v0.1.0-rc.1` tag wasn't pushed), so these checks used a build from source instead of release binaries. `docs/smoke-test.md` holds the checklist and the results: only Claude Code on Linux has been tried, partly, because Claude Code couldn't sign in in the build container; every other agent × OS cell is recorded as "not run", so the first checkbox stays open. The make-plan flow was run step by step as the skill says (`new`, `wait`, writing and validating the plan, `ask` with a timeout and re-attach, Finish early, approval) and passed; the `UserPromptSubmit` hook was run the way Claude Code runs it; and Claude Code (through its ACP adapter) listed both skills as commands. Fixes from this: Specter writes `.plans/.specter/.gitignore` so state never shows in the user's `git status`; the skills pre-approve `specter` commands in Claude Code (`allowed-tools: Bash(specter:*)`), carry argument hints, and say a terminal agent opens pages with `specter open`; Claude Code is a built-in run agent (`claude`, through `claude-agent-acp`, the `@agentclientprotocol/claude-agent-acp` adapter), checked up to the sign-in. The README was rewritten for a new user: install by script, manual download and from source (`npm link` or a locally built binary), `install-skills`, a walk-through from `/make-plan` to Approve in Claude Code, updating, the plan format, agents, where state lives and development. The second checkbox waits for someone new to follow it end to end.
+
 ## Open items
 
-- Confirm how each agent opens a URL in its built-in browser (Cursor, Codex, Claude Code), in `s-smoke-docs` and earlier if possible.
+- Confirm how each agent opens a URL in its built-in browser: Claude Code in a terminal has none and uses `specter open` (confirmed); the Claude Code desktop app, Cursor and Codex are still to be checked (see `docs/smoke-test.md`).
+- Run the smoke checklist in `docs/smoke-test.md` with real, signed-in agents on each OS, including a task run with the `claude` agent.
+- Publish the first release (`v0.1.0-rc.1`, then `v0.1.0`); task 10's first two checkboxes wait for it.
 - ~~Confirm the command that starts Cursor's CLI in ACP mode~~: confirmed in `s-acp`: `agent acp` (older installs: `cursor-agent acp`).
 - Confirm which prompt hooks Cursor and Codex offer for delivering inbox comments (in `s-server-live`).
 - ~~Confirm Kiro's bugfix-spec structure~~: confirmed in `s-foundation` (headings and WHEN … THEN templates match; Specter adds C/E/U IDs). See docs/plan-format.md.

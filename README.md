@@ -2,28 +2,21 @@
 
 Cursor-style planning for any agent setup.
 
-You talk to **your own coding agent** (Cursor, Codex or Claude Code). The agent writes and edits a plan, and the plan page, open in that tool's built-in browser, updates instantly.
+You talk to **your own coding agent** (Claude Code, Cursor or Codex). The agent writes and edits a plan, and the plan page, open in your browser (or the agent's built-in one), updates instantly.
 
-- **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan .plans/dark-mode`).
-- **`/make-plan`** opens a compact start form: Title, Requirements (written out, or an issue key or link), Type, Design Involvement and Max questions, with Design and Tasks tabs below that fill in live once you click Start Plan. Text after the command fills in the requirements. The agent writes a first draft of the whole spec, then runs an **adaptive questionnaire on the page**: up to the number of questions you chose, on the design decisions you said you want to make (all, the key ones, or none), one at a time, each chosen from your previous answer. Every answer refines the plan live on the page. You can answer in chat instead at any time.
-- **Comments from the page reach your agent.** While the agent is waiting, your answer goes straight to it. Anything typed at other times goes to an inbox that the agent reads on your next message (automatically through a prompt hook where the agent supports one).
-- Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, all on one page with diagrams.
-- Approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
+- **`/make-plan <idea>`** opens a compact start form. The agent writes a first draft of the whole spec, then asks you a few questions on the page, one at a time, each chosen from your previous answer. Every answer refines the plan live.
+- **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan dark-mode`).
+- Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, on one page with diagrams.
+- **Comments from the page reach your agent**, and approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
 - **Your repo's agent rules apply.** Plans and task runs follow the AGENTS.md, CLAUDE.md, Cursor rules and Kiro steering already in the repo, whichever agent runs them (`specter rules` lists what was found).
 
-Each plan is stored in its own folder:
-
-```
-.plans/<slug>/
-  plan.json          type, title, status, interview progress, tasks
-  requirements.md    features: user stories + EARS acceptance criteria
-  bugfix.md          bugs: current / expected / unchanged behavior, reproduction
-  design.md          design or fix design, with diagrams
-```
+Contents: [Install](#install) · [Your first plan](#your-first-plan-in-claude-code) · [Updating](#updating) · [How it works](#how-it-works) · [Running tasks](#running-tasks-with-an-agent) · [Where things are stored](#where-things-are-stored) · [Developing Specter](#developing-specter) · [Status](#status)
 
 ## Install
 
-Specter ships through **GitHub Releases** as a standalone `specter` binary per platform (Windows x64, macOS Apple silicon and Intel, Linux x64 and arm64). No Node or Python needed.
+Pick one of three ways. Each gives you a `specter` command and installs the skills for your agent.
+
+### 1. Install script (from a release)
 
 macOS / Linux / WSL:
 
@@ -37,67 +30,184 @@ Windows (PowerShell):
 irm https://github.com/tbattistel/Specter/releases/latest/download/install.ps1 | iex
 ```
 
-The script downloads the right binary, checks it against the release's `SHA256SUMS`, puts it on your PATH (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\specter` on Windows) and installs the skills for the agents it finds. Run it again, or run `specter update`, to upgrade in place. `specter --version` shows the version and the commit it was built from.
+The script downloads the standalone binary for your OS and CPU (no Node needed), checks it against the release's `SHA256SUMS`, puts it in `~/.local/bin` (or `%LOCALAPPDATA%\Programs\specter`), adds that folder to your PATH if needed, and runs `specter install-skills` for the agents it finds. Open a new terminal afterwards so the PATH change applies.
 
-No release is published yet. The `latest` links above start working with the first full release (v0.1.0); release candidates are pre-releases, installed with their own links, for example `curl -fsSL https://github.com/tbattistel/Specter/releases/download/v0.1.0-rc.1/install.sh | sh -s -- v0.1.0-rc.1`. Each release's notes show the exact commands. PyPI (`uv tool install`) and npm may come later. How releases are built is in [`docs/releasing.md`](docs/releasing.md).
+> **No release is published yet.** The `latest` links start working with the first release; a release candidate installs with its own link, for example `curl -fsSL https://github.com/tbattistel/Specter/releases/download/v0.1.0-rc.1/install.sh | sh -s -- v0.1.0-rc.1`. Until then, install from source (option 3).
 
-## Status (2026-12-21)
+### 2. Manual download (from a release)
 
-**Tasks 1–10 are built:** scaffold and CI, the plan format with its loader and validator, the state store, the `specter` CLI, the server (token-protected REST API and a live SSE stream fed by a `.plans/` watcher), the `make-plan` and `open-plan` skills, `specter install-skills`, and the web UI: the Plans and Start pages the live one-page plan view, the ACP client and agent registry, the server's run queue, run controls on the plan page (pick tasks and an agent, Run, Retry, Skip, Cancel, Resume, and a live transcript), Playwright end-to-end tests that run in CI on Linux, macOS and Windows, and the release pipeline: standalone binaries, install scripts, `specter update` and a tag-triggered GitHub Releases workflow. See [`docs/plan-format.md`](docs/plan-format.md) and [`docs/cli.md`](docs/cli.md) and [`docs/agents.md`](docs/agents.md) and [`docs/releasing.md`](docs/releasing.md).
+From the [Releases page](https://github.com/tbattistel/Specter/releases), download the binary for your platform (`specter-darwin-arm64`, `specter-darwin-x64`, `specter-linux-x64`, `specter-linux-arm64` or `specter-windows-x64.exe`) and `SHA256SUMS`, then (macOS shown):
 
-- The v1 build plan is in [`.plans/specter-v1.md`](.plans/specter-v1.md). Building is under way. Task 10 is built and tested by a release dry run; **next is its first release candidate** (pushing a `v0.1.0-rc.1` tag publishes it), then task 11 (smoke tests and docs) using that release.
-- v2, in progress: a [review card](docs/review-card.md) on each finished task shows what changed, flags risky files and offers a one-task undo.
-- After task 5, the start page was redesigned (Title, Requirements, a one-line footer with Type, Design Involvement and Max questions, then Design and Tasks tabs that fill in live), and the UI moved to a retro handheld theme (grey case, ink lines, magenta and navy accents, a green "screen" for diagrams).
+```bash
+shasum -a 256 -c SHA256SUMS --ignore-missing     # Linux: sha256sum -c SHA256SUMS --ignore-missing
+mkdir -p ~/.local/bin
+mv specter-darwin-arm64 ~/.local/bin/specter && chmod +x ~/.local/bin/specter
+xattr -d com.apple.quarantine ~/.local/bin/specter 2>/dev/null   # macOS: the binaries aren't signed
+specter install-skills
+```
 
-### Picking this back up
+`~/.local/bin` must be on your PATH. On Windows, put `specter-windows-x64.exe` in a folder on your PATH as `specter.exe` and run `specter install-skills`; SmartScreen warns once because the binary isn't signed.
 
-- **Branches:** tasks 1–9 are on `main`. Task 10 is in a pull request from `claude/task-10-release`. Push the release candidate tag from `main` once it's merged.
-- **Check everything:** `npm run build && npm test && npm run lint && npm run typecheck && npm run format:check`, then `npm run test:e2e` (the first time, run `npx playwright install chromium`). `npm run build:binary` builds the standalone binary for this machine into `dist/binary/`; `node scripts/smoke-binary.mjs dist/binary/<file>` smoke tests it.
-- **See the UI:** `npm run build`, then in a scratch git repo with the example plans copied into `.plans/`, run `node <specter>/dist/src/cli/index.js open --print-url` (or `new` for a start page) and open the URL.
-- **Try the real workflow (not done yet):** `npm link` here, then `specter install-skills --claude`, then type `/make-plan <idea>` in a new Claude Code session. This adds skills to `~/.claude/skills` and a `UserPromptSubmit` hook to `~/.claude/settings.json`; delete those to undo.
-- **Not verified yet:** the make-plan skill running inside a live agent session, the Claude Code hook in a live session, Cursor's hook format, the WSL dual-address server, and runs with real Codex or Cursor agents (only the mock ACP agent so far).
-- The plan now covers the agent-driven flow above, the one-page start form, Kiro-style specs, live updates, the folder-per-plan format and the tech stack below.
-- Open items: how each agent opens a URL in its built-in browser; which prompt hooks Cursor and Codex offer for the comment inbox. (Cursor's ACP command is confirmed: `agent acp`.)
+### 3. From source
 
-## Tech stack
+Needs git, Node 20.19 or newer and npm.
 
-| Layer           | Choice                                                                                 | Why                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| CLI + server    | TypeScript on Node 20+                                                                 | The official ACP SDK is TypeScript, and it runs everywhere, WSL included.                         |
-| HTTP            | [Hono](https://hono.dev)                                                               | Small and fast; easy REST and server-sent events (SSE).                                           |
-| Live updates    | File watcher on `.plans/` → SSE                                                        | The page updates in under 300 ms after the agent saves a file.                                    |
-| UI              | [Svelte 5](https://svelte.dev) (runes syntax only, enforced by lint)                   | Compiles to plain JavaScript with almost no runtime, so the UI is small and fast.                 |
-| Build           | [Vite](https://vite.dev)                                                               | Instant hot reload while developing; prebuilt static assets ship in the package and work offline. |
-| Task flowchart  | [Svelte Flow](https://svelteflow.dev) + [ELK.js](https://eclipse.dev/elk/) auto-layout | Generated from the tasks' dependencies, coloured by status, updated live.                         |
-| Design diagrams | Mermaid in a green "screen" theme, loaded only when used                               | Agents can write it easily inside `design.md`.                                                    |
-| Tests           | vitest, Playwright, a scripted fake agent, a mock ACP agent                            | Unit and end-to-end tests run in CI on Linux, macOS and Windows.                                  |
+```bash
+git clone https://github.com/tbattistel/Specter.git specter
+cd specter
+npm ci
+npm run build
+npm link                          # puts `specter` on your PATH
+specter --version
+specter install-skills --claude   # or --cursor / --codex; no flag = every agent found
+```
 
-**Built-in browsers first:** the UI must work in Cursor's, Codex's and Claude Code's built-in browsers, with the default browser as a fallback. That means plain localhost, no pop-ups or new windows, no service workers, no cookie or local-storage dependence, and a layout that works down to 420 px wide.
+If `npm link` fails with EACCES (npm's global folder belongs to root, common with the Node installer from nodejs.org), use a Node from Homebrew, nvm or fnm, or build a standalone binary instead:
 
-**Maintainability rules:**
+```bash
+npm run build:binary              # dist/binary/specter-<os>-<cpu>, about 125 MB
+mkdir -p ~/.local/bin
+cp dist/binary/specter-darwin-arm64 ~/.local/bin/specter   # the file name it printed
+specter install-skills --claude
+```
 
-- All ACP code stays in `src/acp`. The protocol is young, so changes to it should touch one module.
-- Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function.
-- Skills call an installed `specter` binary, not `npx`, to avoid about a second of startup delay.
+On an Intel Mac, `build:binary` needs [Bun](https://bun.sh) and `SPECTER_BUILD_WITH=bun npm run build:binary` (Node can't make single executables there).
 
-## Next steps
+To update a source install: `git pull && npm ci && npm run build`, then `specter install-skills` again. An `npm link` install uses the new build straight away; a copied binary needs `npm run build:binary` and copying again.
 
-Build the remaining tasks below, in order. Next: the task 10 release candidate, then task 11 (smoke tests and docs).
+### What `install-skills` does
 
-Each task is sized to fit in **one agent session of about 300k tokens of context**, including reading the plan and existing code, writing the code and tests, and fixing failures. A fresh agent should be able to complete each task with only the plan and the repo as context.
+| Agent       | Skills go to                                  | Prompt hook                                         |
+| ----------- | --------------------------------------------- | --------------------------------------------------- |
+| Claude Code | `~/.claude/skills/make-plan/`, `…/open-plan/` | `UserPromptSubmit` in `~/.claude/settings.json`     |
+| Cursor      | `~/.cursor/skills/…`                          | none: the skills tell the agent to check each turn  |
+| Codex       | `~/.agents/skills/…`                          | `~/.codex/hooks.json` (run `/hooks` once to enable) |
 
-| #   | Task                                    | Covers                                                                                                                                                                                                              | Depends on |
-| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1   | **Foundation and plan format**          | Repo scaffold and CI; the plan folder format (schema, markdown conventions), loader and validator; example feature and bug plans                                                                                    | —          |
-| 2   | **State and CLI**                       | State store with atomic writes; `specter new`, `wait`, `ask`, `inbox`, `list`, `open`, `validate`, `serve`, `stop`; cross-platform browser launcher, including WSL                                                  | 1          |
-| 3   | **Server, live updates and skills**     | Hono server with token and reuse; file watcher → SSE; draft, question, comment and approval endpoints; `/make-plan` (draft, then adaptive questionnaire) and `/open-plan` skills; installer with inbox prompt hooks | 2          |
-| 4   | **UI shell, Plans page and start page** | Svelte app, retro handheld theme, built-in-browser compatibility; Plans list; compact start form with Design and Tasks tabs that fill in live                                                                       | 3          |
-| 5   | **Plan page**                           | One page: header, overview, requirements or bug analysis, design, tasks; Mermaid diagrams; task flowchart; question cards and comment buttons; live in-place updates with change highlights                         | 4          |
-| 6   | **ACP client**                          | ACP client and agent registry (Codex, Cursor, custom), permission policy, task prompt, `SPECTER_RESULT`, transcripts, mock agent                                                                                    | 2          |
-| 7   | **Run queue**                           | Dependency-ordered queue, pause on failure, retry, skip, cancel and resume, survives restarts                                                                                                                       | 3, 6       |
-| 8   | **Run controls UI**                     | Task selection, agent picker, Run button, live status, Retry and Skip, queue bar, transcript drawer                                                                                                                 | 5, 7       |
-| 9   | **End-to-end tests**                    | Playwright: `/make-plan` flow with live interview edits, Make plan button flow, runs, failures, tab and server restarts                                                                                             | 8          |
-| 10  | **Release**                             | Standalone `specter` binary per platform; one-line install scripts with checksum checks; `specter update`; tag-triggered GitHub Releases workflow                                                                   | 9          |
-| 11  | **Smoke tests and docs**                | Real Cursor, Codex and Claude Code in their built-in browsers on Windows, macOS, Linux and WSL, using the release build; README and config docs                                                                     | 10         |
+The hook runs `specter inbox --all --hook` before each of your messages: it adds comments you typed on the plan page to the message, and prints nothing otherwise. Running `install-skills` again is safe and prints what changed. To undo, delete those skill folders and the hook entry. Start a new agent session afterwards so it sees the skills.
 
-Tasks 1–5 deliver the full planning experience; tasks 6–8 add running tasks from the page. Task 6 can run in parallel with tasks 3–5.
+## Your first plan in Claude Code
+
+1. In a terminal, `cd` into a git repo and start Claude Code (`claude`).
+2. Type `/make-plan add a CSV export to the reports page`. Text after the command becomes the requirements; it can also be an issue key or link, which Claude looks up (for example with `gh issue view`).
+3. Claude runs `specter new`, which starts a small local server for this repo, then `specter open --draft <id>`, which opens the **start page** in your default browser. The skills allow `specter` commands without a permission prompt each time.
+4. On the start page, check the **Title** and **Requirements**, then the footer:
+   - **Type:** Feature or Bug.
+   - **Design Involvement:** _Ask me everything_, _Big calls only_ (the default: scope, architecture, UX) or _You decide_.
+   - **Max questions:** an upper bound, 0–20 (0 skips the interview).
+5. Click **Start Plan**. Claude reads the repo and writes a first draft of the requirements, design and tasks into `.plans/<slug>/`. The page's Design and Tasks tabs fill in as it writes; follow the link to the full plan page.
+6. **The interview:** a question card appears on the plan page with 2–4 suggested answers and a text box. Click an answer or type your own; Claude edits the plan (the changed sections flash) and asks the next question. **Skip** asks something else; **Finish early** ends the interview. You can answer in the Claude Code chat instead.
+7. When the interview ends the plan is **Ready for review**. Comment on any section, requirement or task with its **Comment** button (Claude gets the comment with your next message), or keep refining in chat.
+8. Click **Approve**. The plan's files in `.plans/<slug>/` are ordinary files to commit with your code.
+
+`/open-plan` brings the Plans page back later; `/open-plan <slug>` opens one plan. `specter stop` stops the repo's server; any later command starts it again.
+
+**Good to know.** `specter wait` and `specter ask` give up after 100 seconds with exit code 3, to stay under Claude Code's 2-minute tool limit; the skill runs them again, so "exit code 3" in the transcript is normal. Claude Code in a terminal has no built-in browser, so pages open in your default browser; if nothing opens, `specter open --print-url` prints the link.
+
+## Updating
+
+- Release install: `specter update` (or `specter update v0.2.0`) downloads the new binary, checks it, replaces itself and reinstalls the skills. Re-running the install script does the same.
+- Source install: see [From source](#3-from-source).
+
+`specter --version` shows the version and the commit it was built from.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+  actor U as You
+  participant A as Your agent
+  participant G as specter CLI + server
+  participant P as Plan page
+  U->>A: /make-plan add dark mode
+  A->>G: specter new --description "add dark mode"
+  A->>P: specter open (start page)
+  U->>P: fill in the start form, Start Plan
+  A->>G: specter wait (returns the answers)
+  A->>A: read the repo, write the first draft
+  G-->>P: file change, live update
+  loop up to N questions
+    A->>G: specter ask (question + suggested answers)
+    U->>P: pick or type an answer
+    G-->>A: the answer
+    A->>A: edit the plan, choose the next question
+  end
+  U->>P: Approve
+```
+
+- **Your agent does the planning.** Specter has no model of its own: the skills tell your agent how to use the `specter` CLI, and the page shows the result.
+- **The page talks back two ways.** While the agent is waiting (`specter wait` on the start page, `specter ask` during the interview), your answer goes straight to it and the page shows "Agent is listening". Anything typed at other times goes to the plan's inbox, which the agent reads with `specter inbox` on your next message (automatically through the prompt hook in Claude Code and Codex).
+- **Live updates.** The server watches `.plans/` and pushes each change to the page in well under 300 ms, keeping your scroll position. If a file is mid-edit and invalid, the page keeps the last valid version and shows the error.
+
+### The plan format
+
+Each plan is a folder, easy to read in a pull request:
+
+```
+.plans/<slug>/
+  plan.json          type, title, status, interview progress, tasks
+  requirements.md    features: user stories + EARS acceptance criteria (R1, R1.2, …)
+  bugfix.md          bugs: current / expected / unchanged behavior, reproduction
+  design.md          design or fix design, with Mermaid diagrams
+```
+
+Statuses go `draft` → `interviewing` → `ready-for-review` → `approved` → `in-progress` → `done`. `specter validate <slug>` checks a plan and names the file, field and task for each problem. The full reference, including the `kind` and `parentId` fields reserved for future multi-plan projects (`kind: "project"` is rejected in v1), is [`docs/plan-format.md`](docs/plan-format.md); two examples are in [`examples/`](examples/). Every CLI command is in [`docs/cli.md`](docs/cli.md).
+
+## Running tasks with an agent
+
+Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
+
+Built-in agents (install the adapter or CLI yourself):
+
+| Name     | Command            | Install                                                                   |
+| -------- | ------------------ | ------------------------------------------------------------------------- |
+| `codex`  | `codex-acp`        | `npm i -g @agentclientprotocol/codex-acp`                                 |
+| `cursor` | `agent acp`        | the Cursor CLI                                                            |
+| `claude` | `claude-agent-acp` | `npm i -g @agentclientprotocol/claude-agent-acp` (uses your Claude login) |
+
+Set the default and add custom ACP agents in `~/.specter/config.json` or the repo's `.plans/specter.config.json`:
+
+```json
+{
+  "defaultAgent": "claude",
+  "agents": {
+    "my-agent": { "command": "my-agent", "args": ["--acp"], "env": { "MODEL": "fast" } }
+  }
+}
+```
+
+Each task prompt also lists the repo's agent rule files (AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering) and tells the agent to follow them; `specter rules` shows what was found, and `"repoRules": false` turns it off. Permission policies, timeouts, repo rules and the result rule are in [`docs/agents.md`](docs/agents.md).
+
+## Where things are stored
+
+- `.plans/<slug>/`: the plans. Commit them.
+- `.plans/.specter/`: drafts, questions, the comment inbox, run progress and transcripts. Specter writes a `.gitignore` there, so none of it shows in `git status`.
+- `.plans/specter.config.json`: optional repo config for run agents.
+- `~/.specter/`: `config.json` (your config) and `servers/` (one record per running repo server: port, process ID and access token, readable only by you). `SPECTER_HOME` moves it.
+
+The server listens on `127.0.0.1` on a random port, one per repo, and every request needs the token that's in the URLs the CLI prints.
+
+## Developing Specter
+
+```bash
+npm ci
+npm run build && npm test && npm run lint && npm run typecheck && npm run format:check
+npx playwright install chromium && npm run test:e2e   # end-to-end tests, after a build
+npm run dev            # UI with hot reload; run `npm run dev:server` alongside for the API
+npm run build:binary   # standalone binary for this machine in dist/binary/
+```
+
+- The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), the v2 list is [`.plans/specter-v2.md`](.plans/specter-v2.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
+- All ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function; skills call the installed `specter`, not `npx`.
+
+| Layer           | Choice                                                                     |
+| --------------- | -------------------------------------------------------------------------- |
+| CLI + server    | TypeScript on Node 20+, [Hono](https://hono.dev), server-sent events       |
+| UI              | [Svelte 5](https://svelte.dev) (runes only), [Vite](https://vite.dev)      |
+| Task flowchart  | [Svelte Flow](https://svelteflow.dev) + [ELK.js](https://eclipse.dev/elk/) |
+| Design diagrams | Mermaid, loaded only when a plan has one                                   |
+| Tests           | vitest, Playwright, a scripted fake agent, a mock ACP agent                |
+| Distribution    | Node single-executable binaries (Bun for Intel Macs), GitHub Releases      |
+
+## Status
+
+All eleven v1 tasks are built. Not tried by hand yet: `/make-plan` inside a live agent session, and task runs with real Codex, Cursor and Claude Code agents. [`docs/smoke-test.md`](docs/smoke-test.md) lists what has and hasn't been tested on each OS. No release has been published yet.

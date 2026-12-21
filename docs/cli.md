@@ -32,7 +32,7 @@ Every command accepts `--json` (machine-readable output) and `--root <dir>` (rep
 
 ## Where state lives
 
-- `.plans/.specter/` (gitignored): `drafts/<draftId>.json`, and per plan under `plans/<slug>/`: `questions.json`, `inbox.jsonl`, `inbox-read.json`, `progress.json`, `runs/`, `transcripts/`. Every write is atomic (temp file, then rename); read-modify-write updates take a lock.
+- `.plans/.specter/` (gitignored: Specter writes a `.gitignore` of `*` there the first time it saves state): `drafts/<draftId>.json`, and per plan under `plans/<slug>/`: `questions.json`, `inbox.jsonl`, `inbox-read.json`, `progress.json`, `runs/`, `transcripts/`. Every write is atomic (temp file, then rename); read-modify-write updates take a lock.
 - `~/.specter/servers/<hash>.json`: the running server for each repo (port, process ID, version, access token; readable only by you). `SPECTER_HOME` overrides `~/.specter`.
 
 ## Browser launching

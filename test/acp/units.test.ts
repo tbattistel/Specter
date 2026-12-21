@@ -92,10 +92,15 @@ describe('agent config', async () => {
   const root = await tempRepo();
   const home = path.join(root, 'home');
 
-  it('has Codex and Cursor built in', async () => {
+  it('has Codex, Cursor and Claude Code built in', async () => {
     const cfg = await loadConfig(root, { home });
     const agents = listAgents(cfg);
-    expect(agents.map((a) => a.name)).toEqual(['codex', 'cursor']);
+    expect(agents.map((a) => a.name)).toEqual(['codex', 'cursor', 'claude']);
+    expect(resolveAgent(cfg, 'claude')).toMatchObject({
+      command: 'claude-agent-acp',
+      args: [],
+      builtIn: true,
+    });
     expect(resolveAgent(cfg, 'cursor')).toMatchObject({
       command: 'agent',
       args: ['acp'],
@@ -138,7 +143,9 @@ describe('agent config', async () => {
 
   it('names the configured agents when one is unknown', async () => {
     const cfg = await loadConfig(root, { home });
-    expect(() => resolveAgent(cfg, 'nope')).toThrow(/unknown agent "nope".*codex, cursor, mine/);
+    expect(() => resolveAgent(cfg, 'nope')).toThrow(
+      /unknown agent "nope".*codex, cursor, claude, mine/,
+    );
   });
 
   it('names the file when config is invalid JSON', async () => {
