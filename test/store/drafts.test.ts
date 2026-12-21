@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   createDraft,
@@ -23,6 +25,12 @@ describe('drafts', () => {
     expect(reused).toBe(false);
     expect(draft).toMatchObject({ status: 'open', description: 'add dark mode' });
     expect(await getDraft(root, draft.id)).toEqual(draft);
+  });
+
+  it("keeps the state folder out of the user's git status", async () => {
+    await createDraft(root);
+    const ignore = path.join(root, '.plans', '.specter', '.gitignore');
+    expect(await readFile(ignore, 'utf8')).toBe('*\n');
   });
 
   it('wait returns the answers within 1 second of submission and marks the draft consumed', async () => {

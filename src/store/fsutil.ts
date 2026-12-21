@@ -4,6 +4,26 @@ import path from 'node:path';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const ignoredStateDirs = new Set<string>();
+
+/**
+ * Create `dir` (and its parents). When it is inside a repo's `.plans/.specter/` state
+ * folder, also make sure that folder holds a `.gitignore` of `*`, so drafts, inboxes and
+ * transcripts never show up in `git status` of the user's repo.
+ */
+export async function ensureDir(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  const parts = path.resolve(dir).split(path.sep);
+  const at = parts.findIndex((p, i) => p === '.specter' && parts[i - 1] === '.plans');
+  if (at < 0) return;
+  const state = parts.slice(0, at + 1).join(path.sep) || path.sep;
+  if (ignoredStateDirs.has(state)) return;
+  await writeFile(path.join(state, '.gitignore'), '*\n', { flag: 'wx' }).catch((e) => {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+  });
+  ignoredStateDirs.add(state);
+}
+
 /** Windows can briefly refuse a rename while another process has the target open. */
 const RETRYABLE = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
@@ -17,7 +37,7 @@ export async function writeFileAtomic(
   data: string,
   opts: { mode?: number } = {},
 ): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
+  await ensureDir(path.dirname(file));
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   const fh = await open(tmp, 'w', opts.mode ?? 0o666);
   try {
@@ -70,7 +90,7 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
  * `readJsonl` skips, so earlier lines are never lost.
  */
 export async function appendJsonl(file: string, value: unknown): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
+  await ensureDir(path.dirname(file));
   const fh = await open(file, 'a+');
   try {
     // Start on a fresh line if a previous append was cut off.
@@ -119,7 +139,7 @@ const LOCK_TIMEOUT_MS = 15_000;
  */
 export async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
   const lock = `${file}.lock`;
-  await mkdir(path.dirname(file), { recursive: true });
+  await ensureDir(path.dirname(file));
   const start = Date.now();
   for (;;) {
     try {

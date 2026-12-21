@@ -1,6 +1,8 @@
 ---
 name: make-plan
 description: Plan a feature or bug fix with the user on the Specter plan page. Use when the user types /make-plan (any text after it is the description), or asks to plan, spec or design a change before building it.
+argument-hint: '[what to plan]'
+allowed-tools: Bash(specter:*)
 ---
 
 # /make-plan
@@ -14,7 +16,7 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 ## 1. Start page
 
 1. Run `specter new --description "<text after /make-plan>"` (leave out `--description` if there was none). It prints the start page URL and a draft ID. If it says the draft was already submitted, skip to step 3.
-2. Open the URL in your own built-in browser if you have one; otherwise run `specter open --draft <draftId>` to open it in the default browser. Say one line: "Fill in the start page, then click Start Plan."
+2. Open the URL in your own built-in browser if you have one (a browser or preview pane inside your app that you can point at a URL). Otherwise, and always in a terminal agent such as the Claude Code CLI, run `specter open --draft <draftId>`: it opens the default browser (and handles WSL). Don't fetch the page yourself; the user fills it in. Say one line with the URL: "Fill in the start page, then click Start Plan: <url>"
 3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the title, the requirements, the user's **involvement** (`all`, `key` or `delegate`) and the question limit N.
 4. The requirements may be an issue key or link instead of text. Look it up with the tools you have (for example `gh issue view <n>`, or an issue-tracker MCP server). If you can't, ask the user to paste it in chat.
 
