@@ -39,13 +39,16 @@ export interface ResolvedAgent extends AgentSpec {
 }
 
 /**
- * Built-in agents. Codex runs through Zed's `codex-acp` adapter. Cursor's CLI has an ACP
- * mode, started with `agent acp` (cursor.com/docs/cli/acp; older installs name the
- * binary `cursor-agent`, which takes the same subcommand).
+ * Built-in agents. Codex runs through the `codex-acp` adapter
+ * (`@agentclientprotocol/codex-acp`). Cursor's CLI has an ACP mode, started with
+ * `agent acp` (cursor.com/docs/cli/acp; older installs name the binary `cursor-agent`,
+ * which takes the same subcommand). Claude Code runs through the `claude-agent-acp`
+ * adapter (`@agentclientprotocol/claude-agent-acp`), which uses Claude Code's own login.
  */
 export const BUILT_IN_AGENTS: Readonly<Record<string, AgentSpec>> = {
   codex: { label: 'Codex', command: 'codex-acp', args: [] },
   cursor: { label: 'Cursor', command: 'agent', args: ['acp'] },
+  claude: { label: 'Claude Code', command: 'claude-agent-acp', args: [] },
 };
 
 export const DEFAULT_PERMISSIONS: PermissionPolicy = 'allow';

@@ -4,10 +4,13 @@ Specter runs approved tasks with coding agents over the [Agent Client Protocol](
 
 ## Built-in agents
 
-| Name     | Command     | Notes                                                                                       |
-| -------- | ----------- | ------------------------------------------------------------------------------------------- |
-| `codex`  | `codex-acp` | Zed's adapter: `npm i -g @zed-industries/codex-acp`                                         |
-| `cursor` | `agent acp` | Cursor CLI's ACP mode. If your install names the binary `cursor-agent`, override `command`. |
+| Name     | Command            | Notes                                                                                                                                                          |
+| -------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `codex`  | `codex-acp`        | The Codex adapter: `npm i -g @agentclientprotocol/codex-acp` (formerly `@zed-industries/codex-acp`)                                                            |
+| `cursor` | `agent acp`        | Cursor CLI's ACP mode. If your install names the binary `cursor-agent`, override `command`.                                                                    |
+| `claude` | `claude-agent-acp` | The Claude Code adapter: `npm i -g @agentclientprotocol/claude-agent-acp`. It uses Claude Code's login (or `ANTHROPIC_API_KEY`) and your `~/.claude` settings. |
+
+With no `defaultAgent` set, the first one, `codex`, is the default.
 
 ## Config
 

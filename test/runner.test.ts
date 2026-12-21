@@ -251,7 +251,7 @@ describe('run endpoints', async () => {
   it('lists agents for the picker', async () => {
     const res = await call('/api/agents');
     const body = (await res.json()) as { agents: { name: string }[]; defaultAgent: string };
-    expect(body.agents.map((a) => a.name)).toEqual(['codex', 'cursor', 'mock']);
+    expect(body.agents.map((a) => a.name)).toEqual(['codex', 'cursor', 'claude', 'mock']);
     expect(body.defaultAgent).toBe('mock');
   });
 
