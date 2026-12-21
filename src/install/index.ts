@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { embeddedFile, embeddedPaths } from '../embedded.js';
 import { writeFileAtomic } from '../store/fsutil.js';
 
 export type AgentName = 'claude' | 'cursor' | 'codex';
@@ -71,6 +72,37 @@ export function bundledSkillsDir(): string {
   }
 }
 
+/** The agents whose folder exists in the home folder. */
+export function detectAgents(home: string = homedir()): AgentName[] {
+  return (Object.keys(TARGETS) as AgentName[]).filter((a) => existsSync(TARGETS[a].marker(home)));
+}
+
+/**
+ * The skills shipped with Specter, by name: embedded in the standalone binary, or read
+ * from the skills/ folder.
+ */
+export async function bundledSkills(): Promise<{ name: string; content: string }[]> {
+  const embedded = embeddedPaths()
+    .map((p) => /^skills\/([^/]+)\/SKILL\.md$/.exec(p)?.[1])
+    .filter((n): n is string => !!n);
+  if (embedded.length)
+    return embedded.sort().map((name) => ({
+      name,
+      content: embeddedFile(`skills/${name}/SKILL.md`)!.toString('utf8'),
+    }));
+  const source = bundledSkillsDir();
+  const names = (await readdir(source, { withFileTypes: true }))
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+  return Promise.all(
+    names.map(async (name) => ({
+      name,
+      content: await readFile(path.join(source, name, 'SKILL.md'), 'utf8'),
+    })),
+  );
+}
+
 async function writeIfChanged(file: string, content: string): Promise<FileStatus> {
   const current = await readFile(file, 'utf8').catch(() => undefined);
   if (current === content) return 'unchanged';
@@ -128,22 +160,16 @@ export async function installSkills(
   const home = path.resolve(opts.home ?? homedir());
   let agents = opts.agents;
   if (!agents?.length) {
-    const all = Object.keys(TARGETS) as AgentName[];
-    const found = all.filter((a) => existsSync(TARGETS[a].marker(home)));
-    agents = found.length ? found : all;
+    const found = detectAgents(home);
+    agents = found.length ? found : (Object.keys(TARGETS) as AgentName[]);
   }
-  const source = bundledSkillsDir();
-  const skills = (await readdir(source, { withFileTypes: true }))
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
-    .sort();
+  const skills = await bundledSkills();
 
   const result: InstallResult = { agents: [], notes: [] };
   for (const agent of agents) {
     const t = TARGETS[agent];
     const files: AgentInstall['files'] = [];
-    for (const skill of skills) {
-      const content = await readFile(path.join(source, skill, 'SKILL.md'), 'utf8');
+    for (const { name: skill, content } of skills) {
       const dest = path.join(t.skillsDir(home), skill, 'SKILL.md');
       files.push({ path: dest, status: await writeIfChanged(dest, content) });
     }
