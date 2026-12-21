@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ParseArgsConfig } from 'node:util';
@@ -12,7 +13,10 @@ import {
   stopServer,
   type ServerInfo,
 } from '../server/lifecycle.js';
-import { installSkills, type AgentName } from '../install/index.js';
+import { isStandalone } from '../embedded.js';
+import { detectAgents, installSkills, type AgentName } from '../install/index.js';
+import { releaseBaseUrl, updateBinary } from '../update/index.js';
+import { VERSION } from '../version.js';
 import {
   askQuestion,
   createDraft,
@@ -431,6 +435,61 @@ const installSkillsCommand: Command = {
   },
 };
 
+/** Run the (new) binary and collect its output. */
+function runBinary(exe: string, args: string[]): Promise<{ code: number; stdout: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+    let stdout = '';
+    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code: code ?? 1, stdout }));
+  });
+}
+
+const updateCommand: Command = {
+  usage: 'update [<version>]',
+  summary: 'Update the standalone binary to the latest release (or <version>), then the skills',
+  async run(ctx) {
+    if (ctx.positionals.length > 1) throw new UsageError('update takes at most one version');
+    const version = ctx.positionals[0];
+    if (!isStandalone())
+      throw new Error(
+        `this copy of Specter runs on Node (${process.argv[1] ?? process.execPath}), so update it the way you installed it. "specter update" replaces the standalone binary.`,
+      );
+    const exe = process.execPath;
+    if (!ctx.json) ctx.io.err(`Checking ${releaseBaseUrl(version)} ...`);
+    const result = await updateBinary({ exePath: exe, version });
+    const after = await runBinary(exe, ['--version', '--json']);
+    const to = (JSON.parse(after.stdout) as { version: string; commit: string }).version;
+    // Like the install scripts: skills only for the agents that are installed.
+    const skills = detectAgents().length
+      ? await runBinary(exe, ctx.json ? ['install-skills', '--json'] : ['install-skills'])
+      : { code: 0, stdout: '' };
+    if (ctx.json) {
+      ctx.io.out(
+        JSON.stringify({
+          ok: skills.code === 0,
+          status: result.status,
+          from: VERSION,
+          to,
+          asset: result.asset,
+          sha256: result.sha256,
+          skills: JSON.parse(skills.stdout || 'null'),
+        }),
+      );
+    } else {
+      ctx.io.out(
+        result.status === 'updated'
+          ? `Updated specter from ${VERSION} to ${to} (${exe}).`
+          : `specter ${to} is already the newest${version ? ` ${version}` : ''} release.`,
+      );
+      if (skills.stdout.trim()) ctx.io.out(skills.stdout.trimEnd());
+      else ctx.io.out('No Claude Code, Cursor or Codex found, so no skills were installed.');
+    }
+    return skills.code === 0 ? EXIT.OK : EXIT.FAILED;
+  },
+};
+
 export const COMMANDS: Record<string, Command> = {
   new: newCommand,
   wait: waitCommand,
@@ -442,4 +501,5 @@ export const COMMANDS: Record<string, Command> = {
   serve: serveCommand,
   stop: stopCommand,
   'install-skills': installSkillsCommand,
+  update: updateCommand,
 };

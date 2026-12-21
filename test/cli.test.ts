@@ -13,9 +13,12 @@ async function run(...args: string[]) {
 }
 
 describe('specter CLI', () => {
-  it('--version prints the package version', async () => {
-    expect(await run('--version')).toEqual({ code: EXIT.OK, out: pkg.version, err: '' });
-    expect((await run('-v', '--json')).out).toBe(JSON.stringify({ version: pkg.version }));
+  it('--version prints the package version and build commit', async () => {
+    const { code, out, err } = await run('--version');
+    expect({ code, err }).toEqual({ code: EXIT.OK, err: '' });
+    expect(out).toMatch(new RegExp(`^specter ${pkg.version.replace(/\./g, '\\.')} \\((\\w+)\\)$`));
+    const json = JSON.parse((await run('-v', '--json')).out);
+    expect(json).toEqual({ version: pkg.version, commit: expect.stringMatching(/^\w+$/) });
   });
 
   it('validate passes for both examples', async () => {

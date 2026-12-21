@@ -8,6 +8,13 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const CLI = path.join(REPO, 'dist', 'src', 'cli', 'index.js');
+/** Set to a standalone binary (from npm run build:binary) to run the tests against it. */
+export const BINARY = process.env.SPECTER_E2E_BINARY
+  ? path.resolve(process.env.SPECTER_E2E_BINARY)
+  : undefined;
+/** How to start the CLI: the standalone binary, or Node with the built CLI. */
+export const specterCommand = (args: string[]): [string, string[]] =>
+  BINARY ? [BINARY, args] : [process.execPath, [CLI, ...args]];
 export const EXAMPLES = path.join(REPO, 'examples');
 const MOCK_AGENT = path.join(REPO, 'test', 'mock-acp-agent.mjs');
 
@@ -67,7 +74,8 @@ export class FakeAgent {
     const env: NodeJS.ProcessEnv = { ...process.env, SPECTER_HOME: this.home };
     delete env.SPECTER_NO_SERVER;
     return new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [CLI, ...args, '--root', this.root, '--json'], {
+      const [command, argv] = specterCommand([...args, '--root', this.root, '--json']);
+      const child = spawn(command, argv, {
         cwd: this.root,
         env,
         windowsHide: true,

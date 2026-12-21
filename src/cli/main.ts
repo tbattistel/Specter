@@ -1,5 +1,5 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
-import { VERSION } from '../version.js';
+import { VERSION, buildCommit } from '../version.js';
 import { COMMANDS, type CommandContext } from './commands.js';
 import { EXIT, UsageError, type Io } from './io.js';
 
@@ -30,7 +30,7 @@ ${lines.join('\n')}
 Options:
   --json          Print machine-readable JSON
   --root <dir>    Repo root (default: nearest folder with .plans or .git)
-  -v, --version   Print the version
+  -v, --version   Print the version and build commit
   -h, --help      Print help
 
 Exit codes: 0 ok, 1 failed, 2 usage error, 3 timed out (run the command again)`;
@@ -40,7 +40,12 @@ Exit codes: 0 ok, 1 failed, 2 usage error, 3 timed out (run the command again)`;
 export async function main(argv: string[], io: Io = defaultIo): Promise<number> {
   const [first, ...rest] = argv;
   if (first === '-v' || first === '--version') {
-    io.out(rest.includes('--json') ? JSON.stringify({ version: VERSION }) : VERSION);
+    const commit = buildCommit();
+    io.out(
+      rest.includes('--json')
+        ? JSON.stringify({ version: VERSION, commit })
+        : `specter ${VERSION} (${commit})`,
+    );
     return EXIT.OK;
   }
   if (!first || first === '-h' || first === '--help' || first === 'help') {

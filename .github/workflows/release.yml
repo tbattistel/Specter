@@ -1,0 +1,208 @@
+name: Release
+
+# Pushing a v* tag runs every check, builds the standalone binary for each platform on its
+# own runner, smoke tests and end-to-end tests each binary, tests the install scripts and
+# `specter update` against the built files, then publishes a GitHub Release.
+#
+# A dry run does everything except publishing, keeping the binaries and install scripts as
+# workflow artifacts: run it by hand (Actions > Release > Run workflow), and it runs on
+# pull requests that change the release machinery.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - install.sh
+      - install.ps1
+      - scripts/**
+      - src/embedded.ts
+      - src/update/**
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the dry-run binaries report (nothing is published)
+        default: 0.0.0-dryrun
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '0.0.0-dryrun' }}
+  # The build an upgrade is tested from.
+  OLD_VERSION: 0.0.1-test
+
+jobs:
+  checks:
+    # Pull requests already run these checks in the CI workflow.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, asset: specter-linux-x64 }
+          - { runner: ubuntu-24.04-arm, asset: specter-linux-arm64 }
+          - { runner: macos-latest, asset: specter-darwin-arm64 }
+          - { runner: macos-15-intel, asset: specter-darwin-x64 }
+          - { runner: windows-latest, asset: specter-windows-x64.exe }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The binary embeds the Node that builds it.
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build an older binary to test upgrades from
+        run: |
+          npm run build:binary
+          mkdir -p dist/old
+          mv "dist/binary/${{ matrix.asset }}" dist/old/
+        env:
+          SPECTER_VERSION: ${{ env.OLD_VERSION }}
+      - name: Build the binary
+        run: npm run build:binary
+        env:
+          SPECTER_VERSION: ${{ env.VERSION }}
+      - name: Smoke test (no Node on PATH)
+        run: node scripts/smoke-binary.mjs "dist/binary/${{ matrix.asset }}" "$VERSION"
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests against the binary
+        run: npx playwright test
+        env:
+          SPECTER_E2E_BINARY: dist/binary/${{ matrix.asset }}
+      - name: Upload the end-to-end report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.asset }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.asset }}
+          path: dist/binary/${{ matrix.asset }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: old-${{ matrix.asset }}
+          path: dist/old/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 3
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binary-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: old-*
+          path: old
+          merge-multiple: true
+      - name: Add the install scripts and checksums
+        run: |
+          cp install.sh install.ps1 release/
+          cp install.sh install.ps1 old/
+          for dir in release old; do
+            (cd "$dir" && sha256sum specter-* > SHA256SUMS && cat SHA256SUMS)
+            test "$(grep -c specter- "$dir/SHA256SUMS")" = 5
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-old
+          path: old/
+          if-no-files-found: error
+          retention-days: 3
+
+  install-test:
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: served/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-old
+          path: served/old
+      - name: Serve the release files
+        if: runner.os != 'Windows'
+        run: |
+          cd served
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 > ../http.log 2>&1 &
+          sleep 3
+          curl -fsS -o /dev/null http://127.0.0.1:8765/release/SHA256SUMS
+      - name: Serve the release files (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -WindowStyle Hidden -FilePath (Get-Command python).Source `
+            -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', (Resolve-Path served)
+          Start-Sleep -Seconds 3
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/release/SHA256SUMS | Out-Null
+      - name: Test install.sh and specter update
+        if: runner.os != 'Windows'
+        run: scripts/test-install.sh http://127.0.0.1:8765/release http://127.0.0.1:8765/old "$VERSION"
+      - name: Test install.ps1 and specter update
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/test-install.ps1 -Release http://127.0.0.1:8765/release -Older http://127.0.0.1:8765/old -Version $env:VERSION
+
+  publish:
+    needs: install-test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
+          cat notes.md
+          flags=()
+          # Tags like v0.1.0-rc.1 are pre-releases, which the releases/latest links skip.
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "Specter $GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
