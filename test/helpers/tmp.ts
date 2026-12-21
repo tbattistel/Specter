@@ -34,6 +34,8 @@ export async function tempGitRepo(setup?: (root: string) => Promise<void>): Prom
   const root = await tempRepo();
   if (setup) await setup(root);
   gitIn(root, 'init', '-q', '-b', 'main');
+  // Tests write LF files; keep Windows runners' autocrlf from rewriting them on restore.
+  gitIn(root, 'config', 'core.autocrlf', 'false');
   gitIn(root, 'add', '-A');
   gitIn(root, 'commit', '-q', '--allow-empty', '-m', 'initial');
   return root;

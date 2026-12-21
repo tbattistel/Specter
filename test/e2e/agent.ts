@@ -204,6 +204,7 @@ export class FakeAgent {
       });
     writeFileSync(path.join(this.root, '.gitignore'), '.plans/.specter/\nmock-script.json\n');
     git('init', '-q');
+    git('config', 'core.autocrlf', 'false');
     git('add', '-A');
     git('commit', '-q', '--allow-empty', '-m', 'initial');
   }

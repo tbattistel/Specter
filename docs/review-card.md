@@ -65,6 +65,7 @@ The task prompt asks the agent for three optional fields on its `SPECTER_RESULT`
 - If any of those files changed after the attempt (by you or a later task), nothing is undone and the card lists the files.
 - Undo waits while a run of the plan is going.
 - Commits the agent made stay where they are; their files come back as uncommitted changes. Undo never switches branches, rewrites history or changes the index.
+- Files are written back the way `git checkout` writes them, so line endings follow your git settings (`core.autocrlf`, `.gitattributes`).
 - Before it writes anything, Undo saves an `undo` snapshot, so you can reverse it: `git restore --source=refs/specter/<plan>/<taskId>/<attempt>/undo --worktree -- <files>`.
 
 ## API
