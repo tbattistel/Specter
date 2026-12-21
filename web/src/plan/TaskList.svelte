@@ -4,7 +4,8 @@
   import CommentButton from '../components/CommentButton.svelte';
   import Markdown from '../components/Markdown.svelte';
   import { reqAnchor, taskAnchor } from '../lib/coverage.js';
-  import type { TaskRunUi } from '../lib/runs.js';
+  import { laterDependents, type TaskRunUi } from '../lib/runs.js';
+  import ReviewCard from './ReviewCard.svelte';
 
   let {
     slug,
@@ -117,6 +118,15 @@
           {/if}
           <CommentButton {slug} target={t.id} />
         </div>
+        {#if run && progress.tasks[t.id]?.review && st !== 'running'}
+          <ReviewCard
+            {slug}
+            taskId={t.id}
+            summary={progress.tasks[t.id]!.review!}
+            running={!run.selectable}
+            dependents={laterDependents(tasks, progress, t.id)}
+          />
+        {/if}
       </div>
     </li>
   {/each}

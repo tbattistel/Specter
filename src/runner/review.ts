@@ -5,6 +5,7 @@ import { parseUnifiedDiff, type FileChange } from '../review/diff.js';
 import { flagRisk, isTestFile, weakenedTests, type HumanReview } from '../review/risk.js';
 import { readJson, writeJsonAtomic } from '../store/fsutil.js';
 import { planState } from '../store/paths.js';
+import type { TaskReviewSummary } from '../store/progress.js';
 import type { Checkpoint, CheckpointState } from './checkpoint.js';
 
 /**
@@ -48,18 +49,8 @@ export interface TaskReview {
   undo?: TaskUndo;
 }
 
-/** The part of a review the run record carries, so the `run` event updates the card. */
-export interface TaskReviewSummary {
-  attempt: number;
-  level?: HumanReview['level'];
-  files: number;
-  added: number;
-  removed: number;
-  /** Flagged files, weaker tests and mismatches. */
-  flags: number;
-  unavailable?: string;
-  undone?: boolean;
-}
+/** The part of a review the run record and progress carry, so the card updates live. */
+export type { TaskReviewSummary };
 
 export function summarize(review: TaskReview): TaskReviewSummary {
   const hr = review.humanReview;

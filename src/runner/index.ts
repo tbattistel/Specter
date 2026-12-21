@@ -437,7 +437,11 @@ export class Runner {
 
     review.undo = { at: now(), snapshot: current, restored, deleted };
     await saveTaskReview(this.root, review);
-    await setTaskProgress(this.root, slug, taskId, { status: 'pending', error: undefined });
+    await setTaskProgress(this.root, slug, taskId, {
+      status: 'pending',
+      error: undefined,
+      review: summarize(review),
+    });
     const plan = await this.loadPlanJson(slug).catch(() => undefined);
     if (plan?.status === 'done') await this.setPlanStatus(slug, 'in-progress');
     const run = await this.getRun(slug, review.runId).catch(() => undefined);
@@ -535,6 +539,7 @@ export class Runner {
         status: 'running',
         attempts: attempt,
         error: undefined,
+        review: undefined,
       });
       // Set before the snapshot, so a cancel that comes while it is taken still stops the task.
       const controller = new AbortController();
@@ -605,11 +610,19 @@ export class Runner {
       r.current = undefined;
       if (res.outcome === 'succeeded') {
         task.status = 'succeeded';
-        await setTaskProgress(this.root, slug, task.id, { status: 'succeeded', error: undefined });
+        await setTaskProgress(this.root, slug, task.id, {
+          status: 'succeeded',
+          error: undefined,
+          review: task.review,
+        });
       } else {
         task.status = 'failed';
         task.error = status() === 'cancelled' ? 'cancelled' : (res.error ?? res.outcome);
-        await setTaskProgress(this.root, slug, task.id, { status: 'failed', error: task.error });
+        await setTaskProgress(this.root, slug, task.id, {
+          status: 'failed',
+          error: task.error,
+          review: task.review,
+        });
         if (status() === 'running') {
           r.status = 'paused';
           r.message = `${task.id} failed: ${task.error}`;

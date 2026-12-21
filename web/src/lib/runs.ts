@@ -1,6 +1,6 @@
 import type { TranscriptEntry } from '../../../src/acp/client.js';
 import type { PlanTask } from '../../../src/plan/types.js';
-import type { Progress, TaskRunStatus } from '../../../src/store/progress.js';
+import type { Progress, TaskReviewSummary, TaskRunStatus } from '../../../src/store/progress.js';
 import type { RunRecord } from '../../../src/runner/index.js';
 
 const FINISHED = new Set<TaskRunStatus>(['succeeded', 'skipped']);
@@ -180,4 +180,32 @@ export function mergeEntries(have: TranscriptEntry[], add: TranscriptEntry[]): T
     }
   }
   return out;
+}
+
+/** The review card's label: never "approved", at best "Low risk". */
+export function reviewLabel(
+  s: TaskReviewSummary,
+): { text: string; tone: 'warn' | 'muted' | 'plain' } | undefined {
+  if (s.unavailable) return undefined;
+  if (s.undone) return { text: 'Undone', tone: 'plain' };
+  if (s.level === 'needs-human') return { text: 'Needs a look', tone: 'warn' };
+  return { text: 'Low risk', tone: 'muted' };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** One line under the label: files, lines and flags. */
+export function reviewLine(s: TaskReviewSummary): string {
+  if (s.unavailable) return `No review card: ${s.unavailable}`;
+  if (!s.files) return 'No files changed';
+  const parts = [plural(s.files, 'file'), `+${s.added} −${s.removed}`];
+  if (s.flags) parts.push(plural(s.flags, 'flag'));
+  return parts.join(' · ');
+}
+
+/** Tasks that depend on `taskId` and have run since, named in the undo confirmation. */
+export function laterDependents(tasks: PlanTask[], progress: Progress, taskId: string): string[] {
+  return tasks
+    .filter((t) => t.dependsOn.includes(taskId) && (progress.tasks[t.id]?.attempts ?? 0) > 0)
+    .map((t) => t.title);
 }
