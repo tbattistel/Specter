@@ -25,6 +25,18 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Upload the end-to-end report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.os }}-node${{ matrix.node }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: CLI smoke test
         run: |
           node dist/src/cli/index.js --version

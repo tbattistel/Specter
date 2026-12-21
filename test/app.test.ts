@@ -212,7 +212,9 @@ describe('live updates', () => {
     await sleep(100);
     await writeFile(path.join(planDir, 'plan.json'), '{ "version": 1, "id": ');
     const events = await pending;
-    const bad = events.find((e) => e.event === 'plan')?.data as {
+    // A valid plan event from the previous write can still arrive first, so pick the
+    // invalid one.
+    const bad = events.find((e) => e.event === 'plan' && !(e.data as { ok: boolean }).ok)?.data as {
       ok: boolean;
       stale: boolean;
       plan?: { json: { title: string } };
