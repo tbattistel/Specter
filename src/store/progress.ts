@@ -3,12 +3,28 @@ import { planState } from './paths.js';
 
 export type TaskRunStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped';
 
+/** A short form of a task attempt's review card (see `src/runner/review.ts`). */
+export interface TaskReviewSummary {
+  attempt: number;
+  level?: 'needs-human' | 'low-risk';
+  files: number;
+  added: number;
+  removed: number;
+  /** Flagged files, weaker tests and mismatches. */
+  flags: number;
+  /** Why there is no card (not a git repo, git failed). */
+  unavailable?: string;
+  undone?: boolean;
+}
+
 export interface TaskProgress {
   status: TaskRunStatus;
   attempts: number;
   updatedAt: string;
   /** Short reason for the last failure. */
   error?: string;
+  /** The latest finished attempt's review card, in short. */
+  review?: TaskReviewSummary;
 }
 
 /**

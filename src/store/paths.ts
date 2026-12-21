@@ -54,6 +54,9 @@ export const planState = {
     path.join(planStateDir(root, slug), 'runs', `${runId}.json`),
   transcript: (root: string, slug: string, taskId: string, attempt: number) =>
     path.join(planStateDir(root, slug), 'transcripts', taskId, `${attempt}.jsonl`),
+  /** The review card of one task attempt. */
+  taskReview: (root: string, slug: string, taskId: string, attempt: number) =>
+    path.join(planStateDir(root, slug), 'task-reviews', taskId, `${attempt}.json`),
 };
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;

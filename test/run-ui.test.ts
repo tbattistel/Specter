@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { TranscriptEntry } from '../src/acp/client.js';
 import type { PlanTask } from '../src/plan/types.js';
 import type { RunRecord } from '../src/runner/index.js';
-import type { Progress, TaskRunStatus } from '../src/store/progress.js';
+import type { Progress, TaskReviewSummary, TaskRunStatus } from '../src/store/progress.js';
 import {
   defaultSelection,
+  laterDependents,
   latestRun,
   mergeEntries,
+  reviewLabel,
+  reviewLine,
   taskControls,
   toggleTask,
   transcriptItems,
@@ -153,5 +156,42 @@ describe('transcript view', () => {
     const live = entries.slice(8);
     const merged = mergeEntries(entries.slice(0, 10), live);
     expect(merged).toEqual(entries);
+  });
+});
+
+describe('review card labels', () => {
+  const s = (o: Partial<TaskReviewSummary> = {}): TaskReviewSummary => ({
+    attempt: 1,
+    level: 'low-risk',
+    files: 2,
+    added: 10,
+    removed: 3,
+    flags: 0,
+    ...o,
+  });
+
+  it('says Low risk at best, never approved', () => {
+    expect(reviewLabel(s())).toEqual({ text: 'Low risk', tone: 'muted' });
+    expect(reviewLabel(s({ level: 'needs-human', flags: 2 }))).toEqual({
+      text: 'Needs a look',
+      tone: 'warn',
+    });
+    expect(reviewLabel(s({ undone: true }))?.text).toBe('Undone');
+    expect(reviewLabel(s({ unavailable: 'not a git repo' }))).toBeUndefined();
+  });
+
+  it('sums up files, lines and flags', () => {
+    expect(reviewLine(s())).toBe('2 files · +10 −3');
+    expect(reviewLine(s({ files: 1, flags: 1 }))).toBe('1 file · +10 −3 · 1 flag');
+    expect(reviewLine(s({ files: 0 }))).toBe('No files changed');
+    expect(reviewLine(s({ unavailable: 'not a git repo' }))).toBe('No review card: not a git repo');
+  });
+
+  it('names later tasks that build on the one being undone', () => {
+    const tasks = [task('t-a'), task('t-b', ['t-a']), task('t-c', ['t-a'])];
+    const progress: Progress = {
+      tasks: { 't-b': { status: 'succeeded', attempts: 1, updatedAt: '' } },
+    };
+    expect(laterDependents(tasks, progress, 't-a')).toEqual(['t-b']);
   });
 });

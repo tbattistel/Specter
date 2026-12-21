@@ -153,7 +153,7 @@ Statuses go `draft` → `interviewing` → `ready-for-review` → `approved` →
 
 ## Running tasks with an agent
 
-Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them.
+Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
 
 Built-in agents (install the adapter or CLI yourself):
 
@@ -195,7 +195,7 @@ npm run dev            # UI with hot reload; run `npm run dev:server` alongside 
 npm run build:binary   # standalone binary for this machine in dist/binary/
 ```
 
-- The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
+- The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), the v2 list is [`.plans/specter-v2.md`](.plans/specter-v2.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
 - All ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function; skills call the installed `specter`, not `npx`.
 
 | Layer           | Choice                                                                     |

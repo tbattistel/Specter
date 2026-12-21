@@ -1,8 +1,9 @@
 import type { TranscriptEntry } from '../../../src/acp/client.js';
 import type { RunRecord } from '../../../src/runner/index.js';
+import type { TaskReview } from '../../../src/runner/review.js';
 import { api } from './api.js';
 
-export type { RunRecord, TranscriptEntry };
+export type { RunRecord, TaskReview, TranscriptEntry };
 
 export interface AgentInfo {
   name: string;
@@ -40,3 +41,19 @@ export const getTranscript = (slug: string, taskId: string, attempt: number) =>
   api<{ events: TranscriptEntry[] }>(
     `${plan(slug)}/transcripts/${encodeURIComponent(taskId)}/${attempt}`,
   ).then((r) => r.events);
+
+const review = (slug: string, taskId: string, attempt: number) =>
+  `${plan(slug)}/tasks/${encodeURIComponent(taskId)}/reviews/${attempt}`;
+
+export const getTaskReview = (slug: string, taskId: string, attempt: number) =>
+  api<{ review: TaskReview }>(review(slug, taskId, attempt)).then((r) => r.review);
+
+export const getTaskDiff = (slug: string, taskId: string, attempt: number, file: string) =>
+  api<{ diff: string; truncated: boolean }>(
+    `${review(slug, taskId, attempt)}/diff?file=${encodeURIComponent(file)}`,
+  );
+
+export const undoTask = (slug: string, taskId: string, attempt: number) =>
+  api<{ review: TaskReview }>(`${review(slug, taskId, attempt)}/undo`, { body: {} }).then(
+    (r) => r.review,
+  );
