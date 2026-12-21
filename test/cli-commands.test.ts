@@ -137,3 +137,50 @@ describe('inbox, list, validate', () => {
     expect((await run('validate', 'bug-login-crash')).code).toBe(EXIT.OK);
   });
 });
+
+describe('rules', () => {
+  it('says when the repo has no rule files', async () => {
+    const r = await run('rules', '--home', path.join(root, 'home'));
+    expect(r.code).toBe(EXIT.OK);
+    expect(r.out).toMatch(/^No agent rule files found in /);
+  });
+
+  it('lists each rule file and when it applies, as text and JSON', async () => {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    await writeFile(path.join(root, 'AGENTS.md'), 'Run npm test.\n');
+    await mkdir(path.join(root, '.cursor', 'rules'), { recursive: true });
+    await writeFile(
+      path.join(root, '.cursor', 'rules', 'tests.mdc'),
+      '---\nglobs: test/**\n---\nUse vitest.\n',
+    );
+    const text = await run('rules', '--home', path.join(root, 'home'));
+    expect(text.code).toBe(EXIT.OK);
+    expect(text.out).toMatch(/AGENTS\.md\s+always/);
+    expect(text.out).toMatch(/\.cursor\/rules\/tests\.mdc\s+files matching test\/\*\*/);
+    expect(text.out).not.toContain('Use vitest');
+
+    const json = await run('rules', '--json', '--home', path.join(root, 'home'));
+    expect(JSON.parse(json.out)).toEqual({
+      enabled: true,
+      rules: [
+        { path: 'AGENTS.md', source: 'agents', applies: 'always' },
+        { path: '.cursor/rules/tests.mdc', source: 'cursor', applies: 'globs', globs: ['test/**'] },
+      ],
+    });
+  });
+
+  it('says rules are off when the config turns them off', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    const config = path.join(root, '.plans', 'specter.config.json');
+    await writeFile(config, JSON.stringify({ repoRules: false }));
+    try {
+      const r = await run('rules', '--json', '--home', path.join(root, 'home'));
+      expect(JSON.parse(r.out)).toEqual({ enabled: false, rules: [] });
+      const text = await run('rules', '--home', path.join(root, 'home'));
+      expect(text.out).toMatch(/turned off/);
+    } finally {
+      const { rm } = await import('node:fs/promises');
+      await rm(config);
+    }
+  });
+});

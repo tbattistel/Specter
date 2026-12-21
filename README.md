@@ -8,6 +8,7 @@ You talk to **your own coding agent** (Claude Code, Cursor or Codex). The agent 
 - **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan dark-mode`).
 - Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, on one page with diagrams.
 - **Comments from the page reach your agent**, and approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
+- **Your repo's agent rules apply.** Plans and task runs follow the AGENTS.md, CLAUDE.md, Cursor rules and Kiro steering already in the repo, whichever agent runs them (`specter rules` lists what was found).
 
 Contents: [Install](#install) · [Your first plan](#your-first-plan-in-claude-code) · [Updating](#updating) · [How it works](#how-it-works) · [Running tasks](#running-tasks-with-an-agent) · [Where things are stored](#where-things-are-stored) · [Developing Specter](#developing-specter) · [Status](#status)
 
@@ -174,7 +175,7 @@ Set the default and add custom ACP agents in `~/.specter/config.json` or the rep
 }
 ```
 
-Permission policies, timeouts and the result rule are in [`docs/agents.md`](docs/agents.md).
+Each task prompt also lists the repo's agent rule files (AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering) and tells the agent to follow them; `specter rules` shows what was found, and `"repoRules": false` turns it off. Permission policies, timeouts, repo rules and the result rule are in [`docs/agents.md`](docs/agents.md).
 
 ## Where things are stored
 

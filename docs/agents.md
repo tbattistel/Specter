@@ -21,6 +21,7 @@ Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins
   "defaultAgent": "codex",
   "permissions": "allow",
   "timeoutSeconds": 3600,
+  "repoRules": true,
   "agents": {
     "cursor": { "command": "cursor-agent" },
     "my-agent": {
@@ -35,9 +36,26 @@ Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins
 
 **Permissions** answer the agent's `session/request_permission` calls, since nobody is watching a run: `"allow"` (default), `"reject"`, or `{ "allow": [kinds], "reject": [kinds], "default": "allow" | "reject" }` with ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). One-time options are preferred over "always" ones.
 
+**repoRules** (default `true`) lists the repo's agent rule files in every task prompt; see below.
+
+## Repo rules
+
+Specter respects the agent rules already in the repo. Before each run it looks for them (`src/rules`) and adds a **Repo rules** section to the prompt that lists each file and when it applies. It never copies their text: the agent reads the files itself, so prompts stay small and never go stale.
+
+| Found                                                                                        | Applies                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.cursorrules` at the root | always                                                                                                                                                       |
+| `.cursor/rules/**/*.md` and `*.mdc`                                                          | from the front matter: `alwaysApply: true` always, `globs` to matching files, otherwise when relevant (with its `description`); no front matter means always |
+| `.kiro/steering/**/*.md`                                                                     | from the front matter: `inclusion: always` (the default) always, `fileMatch` to files matching `fileMatchPattern`, `manual` when relevant                    |
+| `AGENTS.md` and `CLAUDE.md` in subfolders                                                    | to files under that folder                                                                                                                                   |
+
+Files git ignores are skipped (except a root `CLAUDE.local.md`), as are `node_modules`, `dist`, `.git` and `.specter` folders. Outside a git repo the tree is walked to depth 6. The section lists at most 25 files; `specter rules` lists them all. It also says that the plan decides what to build and the rules decide how: on a conflict the agent follows the plan and names the conflict in its summary, never stops to ask, and still ends with the result line. If listing fails, the run goes on without the section and the error is written to the transcript. Set `"repoRules": false` to leave the section out.
+
+Specter has no rule file of its own: to tell agents about your product, put it in one of the files above.
+
 ## Result rule
 
-The prompt holds the plan overview, the requirements (or bug analysis) the task covers, the design, the task and its acceptance criteria. The agent must end its last message with:
+The prompt holds the plan overview, the requirements (or bug analysis) the task covers, the design, the repo rules, the task and its acceptance criteria. The agent must end its last message with:
 
 ```
 SPECTER_RESULT {"status":"success","summary":"..."}

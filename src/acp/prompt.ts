@@ -1,5 +1,28 @@
 import type { PlanModel, PlanTask } from '../plan/types.js';
+import { describeApplies, type RuleFile } from '../rules/index.js';
 import { RESULT_MARKER } from './result.js';
+
+/** Most rule files listed in a prompt; `specter rules` lists the rest. */
+export const RULES_PROMPT_LIMIT = 25;
+
+/**
+ * The "Repo rules" section: each rule file's path and when it applies, never its text.
+ * Empty when there are none. Shared by every prompt Specter sends an agent.
+ */
+export function rulesSection(rules: RuleFile[]): string {
+  if (rules.length === 0) return '';
+  const shown = rules
+    .slice(0, RULES_PROMPT_LIMIT)
+    .map((r) => `- ${r.path} (${describeApplies(r)})`);
+  const more = rules.length - shown.length;
+  if (more > 0) shown.push(`- …and ${more} more: run \`specter rules\` to list them all.`);
+  return [
+    '## Repo rules',
+    'This repository has agent rules. Read the ones that apply to this task and follow them. You may have loaded some already.',
+    shown.join('\n'),
+    `The plan says what to build; these rules say how (style, tests, commands, commits). If a rule conflicts with the plan, follow the plan and name the conflict in your summary. Nobody is watching this run, so don't stop to ask even if a rule says to. The ${RESULT_MARKER} line still goes last.`,
+  ].join('\n\n');
+}
 
 export function findTask(plan: PlanModel, taskId: string): PlanTask {
   const task = plan.json.tasks.find((t) => t.id === taskId);
@@ -35,10 +58,14 @@ function requirementsSection(plan: PlanModel, task: PlanTask): string | undefine
 
 /**
  * The prompt for one task: the plan overview, the requirements (or bug analysis) the
- * task covers, the design, the task itself with its acceptance criteria, and the rule
- * for the `SPECTER_RESULT` line.
+ * task covers, the design, the repo's agent rule files, the task itself with its
+ * acceptance criteria, and the rule for the `SPECTER_RESULT` line.
  */
-export function buildTaskPrompt(plan: PlanModel, taskId: string): string {
+export function buildTaskPrompt(
+  plan: PlanModel,
+  taskId: string,
+  opts: { rules?: RuleFile[] } = {},
+): string {
   const task = findTask(plan, taskId);
   const deps = task.dependsOn
     .map((id) => plan.json.tasks.find((t) => t.id === id))
@@ -52,6 +79,7 @@ export function buildTaskPrompt(plan: PlanModel, taskId: string): string {
     plan.json.overview ? `## Overview\n\n${plan.json.overview.trim()}` : '',
     requirementsSection(plan, task),
     design ? `## Design\n\n${design.replace(/^#\s.*\n+/, '')}` : '',
+    rulesSection(opts.rules ?? []),
     [
       `## Your task: ${task.id}: ${task.title}`,
       task.description.trim(),

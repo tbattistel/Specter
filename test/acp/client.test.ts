@@ -174,4 +174,43 @@ describe('runPlanTask', async () => {
       /t-theme-store: Theme preference store/,
     );
   });
+  it("lists the repo's agent rule files in the prompt without their text", async () => {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(path.join(root, 'AGENTS.md'), 'SENTINEL-RULE-TEXT\n');
+    const result = await runPlanTask({
+      root,
+      plan: 'dark-mode',
+      taskId: 't-theme-store',
+      attempt: 3,
+      home,
+    });
+    const [start] = await readJsonl<TranscriptEntry>(result.transcript);
+    const prompt = start?.type === 'start' ? start.prompt : '';
+    expect(prompt).toContain('## Repo rules');
+    expect(prompt).toContain('- AGENTS.md (always)');
+    expect(prompt).not.toContain('SENTINEL-RULE-TEXT');
+  });
+
+  it('leaves the rules out when repoRules is false', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(
+      path.join(root, '.plans', 'specter.config.json'),
+      JSON.stringify({
+        defaultAgent: 'mock',
+        repoRules: false,
+        agents: {
+          mock: { command: process.execPath, args: [MOCK], env: { MOCK_ACP_SCENARIO: 'success' } },
+        },
+      }),
+    );
+    const result = await runPlanTask({
+      root,
+      plan: 'dark-mode',
+      taskId: 't-theme-store',
+      attempt: 4,
+      home,
+    });
+    const [start] = await readJsonl<TranscriptEntry>(result.transcript);
+    expect(start?.type === 'start' && start.prompt).not.toContain('## Repo rules');
+  });
 });

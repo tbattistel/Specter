@@ -11,7 +11,10 @@ import {
   loadConfig,
   parseResultLine,
   resolveAgent,
+  RULES_PROMPT_LIMIT,
+  rulesSection,
 } from '../../src/acp/index.js';
+import type { RuleFile } from '../../src/rules/index.js';
 import { loadPlan } from '../../src/plan/load.js';
 import { tempRepo } from '../helpers/tmp.js';
 
@@ -172,6 +175,44 @@ describe('task prompt', () => {
     expect(prompt).toContain('## Bug analysis');
     expect(prompt).toContain('**U1**');
     expect(prompt).toContain('### Reproduction');
+  });
+
+  it('lists the repo rules after the design, by path and when each applies', async () => {
+    const { plan } = await loadPlan(path.join(examples, 'feature-dark-mode'));
+    const rules: RuleFile[] = [
+      { path: 'AGENTS.md', source: 'agents', applies: 'always' },
+      { path: 'web/AGENTS.md', source: 'agents', applies: 'folder', folder: 'web' },
+      { path: '.cursor/rules/t.mdc', source: 'cursor', applies: 'globs', globs: ['**/*.test.ts'] },
+    ];
+    const prompt = buildTaskPrompt(plan!, 't-settings-toggle', { rules });
+    expect(prompt).toContain('## Repo rules');
+    expect(prompt).toContain('- AGENTS.md (always)');
+    expect(prompt).toContain('- web/AGENTS.md (files under web/)');
+    expect(prompt).toContain('- .cursor/rules/t.mdc (files matching **/*.test.ts)');
+    expect(prompt).toContain('follow the plan and name the conflict in your summary');
+    expect(prompt.indexOf('## Design')).toBeLessThan(prompt.indexOf('## Repo rules'));
+    expect(prompt.indexOf('## Repo rules')).toBeLessThan(prompt.indexOf('## Your task'));
+  });
+
+  it('leaves the rules section out when there are none', async () => {
+    const { plan } = await loadPlan(path.join(examples, 'feature-dark-mode'));
+    expect(buildTaskPrompt(plan!, 't-settings-toggle')).not.toContain('## Repo rules');
+    expect(buildTaskPrompt(plan!, 't-settings-toggle', { rules: [] })).not.toContain(
+      '## Repo rules',
+    );
+  });
+
+  it('lists at most the limit and points to specter rules for the rest', () => {
+    const rules: RuleFile[] = Array.from({ length: RULES_PROMPT_LIMIT + 3 }, (_, i) => ({
+      path: `p${i}/AGENTS.md`,
+      source: 'agents',
+      applies: 'folder',
+      folder: `p${i}`,
+    }));
+    const section = rulesSection(rules);
+    expect(section).toContain(`p${RULES_PROMPT_LIMIT - 1}/AGENTS.md`);
+    expect(section).not.toContain(`p${RULES_PROMPT_LIMIT}/AGENTS.md`);
+    expect(section).toContain('…and 3 more: run `specter rules`');
   });
 
   it('names the task IDs when the task is unknown', async () => {

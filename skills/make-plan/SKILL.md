@@ -22,12 +22,13 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 
 ## 2. First draft
 
-1. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
-2. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
+1. Run `specter rules`. It lists the repo's agent rule files (AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering) and when each applies. Read the ones that apply to this change, if you haven't already, and follow them in the plan: the design and tasks should fit them. If the user's request conflicts with a rule, ask about it in the interview (with involvement `delegate`, decide and record the choice in `design.md`).
+2. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
+3. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
    - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page shows the plan), `type`, `title` (the user's title), a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0, or when involvement is `delegate` and nothing blocks you), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
    - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
-3. Run `specter validate <slug>` and fix every error before going on.
-4. The start page's Design and Tasks tabs fill in by themselves as you write the files, wherever the page is open.
+4. Run `specter validate <slug>` and fix every error before going on.
+5. The start page's Design and Tasks tabs fill in by themselves as you write the files, wherever the page is open.
 
 ## 3. Interview (up to N questions)
 
@@ -61,7 +62,7 @@ When the interview ends (nothing important left, N answered, or Finished), set `
 - **Requirements (features):** one `## R<n>: <title>` per user story, with `**User story:** As a …, I want …, so that ….` and acceptance criteria as list items `- **R<n>.<m>** WHEN <event> THE SYSTEM SHALL <response>.` (EARS: `WHEN`, `WHILE`, `IF … THEN`, `WHERE`, or plain `THE SYSTEM SHALL`). Every criterion must be testable.
 - **Bug analysis (bugs):** in `bugfix.md`, the sections `## Current Behavior (Defect)` (`- **C1** WHEN … THEN the system …`), `## Expected Behavior (Correct)` (`- **E1** WHEN … THEN the system SHALL …`), `## Unchanged Behavior (Regression Prevention)` (`- **U1** WHEN … THEN the system SHALL CONTINUE TO …`) and `## Reproduction`.
 - **Design:** start with a ` ```mermaid ` diagram (architecture for features; the broken path for bugs), then data flow, components, interfaces and error handling (features) or root cause and the fix (bugs). Name real files.
-- **Tasks** (in `plan.json`): IDs like `t-add-toggle`, kept stable once written (progress is keyed by ID). Each has `title`, `description`, `dependsOn`, `requirements` (the IDs it covers) and `acceptance` (checks that prove it's done). Every requirement should be covered by a task.
+- **Tasks** (in `plan.json`): IDs like `t-add-toggle`, kept stable once written (progress is keyed by ID). Each has `title`, `description`, `dependsOn`, `requirements` (the IDs it covers) and `acceptance` (checks that prove it's done). Every requirement should be covered by a task. Write acceptance checks with the test, lint and build commands the repo's rules name. Each task's run is told to follow the repo's rules too.
 - **Task size:** each task must fit in one fresh agent session of about 300k tokens of context: reading the plan and the relevant code, writing code and tests, and fixing failures. Split anything bigger.
 - **Bug plans:** the first task writes a failing regression test that reproduces the defect; the last task checks every `U` item still holds.
 - Full format reference: run `specter validate` for exact error messages naming the file, field and task.

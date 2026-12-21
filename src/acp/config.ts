@@ -25,6 +25,8 @@ export interface SpecterConfig {
   permissions?: PermissionPolicy;
   /** Per-run timeout in seconds; 0 turns it off. */
   timeoutSeconds?: number;
+  /** List the repo's agent rule files (AGENTS.md, CLAUDE.md, …) in task prompts. Default true. */
+  repoRules?: boolean;
   agents?: Record<string, AgentSpec>;
   /** Risk rules for review cards and reviews: built-ins to turn off, rules to add. */
   reviewRisk?: ReviewRiskConfig;
@@ -81,6 +83,7 @@ export function mergeConfigs(...configs: SpecterConfig[]): SpecterConfig {
     if (c.defaultAgent !== undefined) out.defaultAgent = c.defaultAgent;
     if (c.permissions !== undefined) out.permissions = c.permissions;
     if (c.timeoutSeconds !== undefined) out.timeoutSeconds = c.timeoutSeconds;
+    if (c.repoRules !== undefined) out.repoRules = c.repoRules;
     if (c.reviewRisk !== undefined) out.reviewRisk = mergeReviewRisk(out.reviewRisk, c.reviewRisk);
     for (const [name, spec] of Object.entries(c.agents ?? {})) {
       out.agents![name] = { ...out.agents![name], ...spec } as AgentSpec;
