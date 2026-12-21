@@ -114,9 +114,12 @@ describe('checkpoints around task attempts', () => {
       const file = path.join(root, 'v.ts');
       const { mtime } = await stat(file);
       const cp = await startCheckpoint(root, SLUG, T1, 1);
-      // Same size and same mtime as the index entry: only git's racy check can tell.
+      // Same size and mtime as the index entry, and an index no newer than the file: git's
+      // stat data can't tell, only its check for "racily clean" entries can. That check
+      // needs Specter's private index copy to keep the real index's timestamp.
       await writeFile(file, 'export const v = 2;\n');
       await utimes(file, mtime, mtime);
+      await utimes(path.join(root, '.git', 'index'), mtime, mtime);
       const done = (await finishCheckpoint(root, SLUG, T1, 1, cp)) as {
         before: string;
         after: string;
