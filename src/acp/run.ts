@@ -1,4 +1,5 @@
 import { loadPlan } from '../plan/load.js';
+import { findRepoRules, type RuleFile } from '../rules/index.js';
 import { planState, resolvePlan } from '../store/paths.js';
 import { runAgentTask, type RunTaskOptions, type RunTaskResult } from './client.js';
 import { DEFAULT_TIMEOUT_SECONDS, loadConfig, resolveAgent } from './config.js';
@@ -27,8 +28,8 @@ export interface PlanTaskResult extends RunTaskResult {
 }
 
 /**
- * Run one plan task: load the plan, build the prompt, pick the agent, run it in the
- * repo root and write the transcript to `transcripts/<taskId>/<attempt>.jsonl`.
+ * Run one plan task: load the plan, build the prompt (with the repo's agent rule files
+ * unless `repoRules` is false), pick the agent, run it in the repo root and write the transcript to `transcripts/<taskId>/<attempt>.jsonl`.
  * Progress bookkeeping is left to the caller (the run queue).
  */
 export async function runPlanTask(opts: RunPlanTaskOptions): Promise<PlanTaskResult> {
@@ -40,8 +41,17 @@ export async function runPlanTask(opts: RunPlanTaskOptions): Promise<PlanTaskRes
       `plan "${ref.slug}" could not be loaded: ${first ? `${first.file}: ${first.message}` : 'unknown error'}`,
     );
   }
-  const prompt = buildTaskPrompt(loaded.plan, opts.taskId);
   const config = await loadConfig(opts.root, { home: opts.home });
+  let rules: RuleFile[] = [];
+  const notes: string[] = [];
+  if (config.repoRules !== false) {
+    try {
+      rules = await findRepoRules(opts.root);
+    } catch (e) {
+      notes.push(`could not list the repo's agent rules: ${(e as Error).message}`);
+    }
+  }
+  const prompt = buildTaskPrompt(loaded.plan, opts.taskId, { rules });
   const agent = resolveAgent(config, opts.agent);
   const transcript = planState.transcript(opts.root, ref.slug, opts.taskId, opts.attempt);
   const timeoutMs = opts.timeoutMs ?? (config.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000;
@@ -49,6 +59,7 @@ export async function runPlanTask(opts: RunPlanTaskOptions): Promise<PlanTaskRes
     agent,
     cwd: opts.root,
     prompt,
+    notes,
     transcript,
     timeoutMs,
     signal: opts.signal,

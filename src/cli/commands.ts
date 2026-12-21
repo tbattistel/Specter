@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { ParseArgsConfig } from 'node:util';
+import { loadConfig } from '../acp/index.js';
 import { openInBrowser } from '../launch/index.js';
 import { formatIssue, loadPlan } from '../plan/index.js';
 import {
@@ -13,6 +14,7 @@ import {
   type ServerInfo,
 } from '../server/lifecycle.js';
 import { installSkills, type AgentName } from '../install/index.js';
+import { describeApplies, findRepoRules } from '../rules/index.js';
 import {
   askQuestion,
   createDraft,
@@ -290,6 +292,36 @@ const listCommand: Command = {
   },
 };
 
+const rulesCommand: Command = {
+  usage: 'rules',
+  summary: "List the repo's agent rule files (AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering)",
+  options: { home: { type: 'string' } },
+  async run(ctx) {
+    if (ctx.positionals.length) throw new UsageError('rules takes no arguments');
+    const r = root(ctx);
+    const config = await loadConfig(r, { home: ctx.values.home as string | undefined });
+    if (config.repoRules === false) {
+      out(
+        ctx,
+        { enabled: false, rules: [] },
+        () =>
+          'Repo rules are turned off ("repoRules": false in the Specter config), so task prompts don\'t list them.',
+      );
+      return EXIT.OK;
+    }
+    const rules = await findRepoRules(r);
+    out(ctx, { enabled: true, rules }, () => {
+      if (!rules.length) return `No agent rule files found in ${r}.`;
+      const width = Math.max(...rules.map((x) => x.path.length));
+      return [
+        'Agent rules in this repo. Read the ones that apply and follow them:',
+        ...rules.map((x) => `  ${x.path.padEnd(width)}  ${describeApplies(x)}`),
+      ].join('\n');
+    });
+    return EXIT.OK;
+  },
+};
+
 const openCommand: Command = {
   usage: 'open [<plan> | --draft <draftId>] [--print-url]',
   summary: 'Open the Plans page, one plan, or a start page in the browser',
@@ -437,6 +469,7 @@ export const COMMANDS: Record<string, Command> = {
   ask: askCommand,
   inbox: inboxCommand,
   list: listCommand,
+  rules: rulesCommand,
   open: openCommand,
   validate: validateCommand,
   serve: serveCommand,

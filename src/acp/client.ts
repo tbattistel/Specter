@@ -49,6 +49,8 @@ export interface RunTaskOptions {
   signal?: AbortSignal;
   /** Called with each transcript entry after it is written, e.g. to stream it over SSE. */
   onEntry?: (entry: TranscriptEntry) => void;
+  /** Specter's own notes for the transcript, written right after the start entry. */
+  notes?: string[];
   /** How long to wait for the agent to stop after session/cancel. Default 3000 ms. */
   cancelGraceMs?: number;
 }
@@ -104,6 +106,7 @@ export async function runAgentTask(opts: RunTaskOptions): Promise<RunTaskResult>
     cwd,
     prompt: opts.prompt,
   });
+  for (const note of opts.notes ?? []) log({ type: 'stderr', text: `specter: ${note}\n` });
 
   // Reply text: agent message chunks, with a line break between separate messages.
   let text = '';

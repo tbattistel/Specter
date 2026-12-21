@@ -9,6 +9,7 @@ You talk to **your own coding agent** (Cursor, Codex or Claude Code). The agent 
 - **Comments from the page reach your agent.** While the agent is waiting, your answer goes straight to it. Anything typed at other times goes to an inbox that the agent reads on your next message (automatically through a prompt hook where the agent supports one).
 - Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, all on one page with diagrams.
 - Approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
+- **Your repo's agent rules apply.** Plans and task runs follow the AGENTS.md, CLAUDE.md, Cursor rules and Kiro steering already in the repo, whichever agent runs them (`specter rules` lists what was found).
 
 Each plan is stored in its own folder:
 
