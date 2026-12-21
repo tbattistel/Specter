@@ -1,6 +1,7 @@
 // The scripted fake agent for the end-to-end tests: it drives the built `specter` CLI and
 // edits plan files the way a coding agent following the make-plan skill would.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -174,7 +175,7 @@ export class FakeAgent {
    * Register the mock ACP agent as this repo's default agent. `script` maps task IDs to
    * scenarios (see test/mock-acp-agent.mjs) and can be changed between runs.
    */
-  async useMockAgent(opts: { delayMs?: number; script?: Record<string, string> } = {}) {
+  async useMockAgent(opts: { delayMs?: number; script?: Record<string, unknown> } = {}) {
     await this.setScript(opts.script ?? {});
     const env: Record<string, string> = { MOCK_ACP_SCRIPT: this.scriptFile };
     if (opts.delayMs) env.MOCK_ACP_DELAY_MS = String(opts.delayMs);
@@ -184,8 +185,32 @@ export class FakeAgent {
     });
   }
 
-  setScript(script: Record<string, string>) {
+  setScript(script: Record<string, unknown>) {
     return this.writeText(this.scriptFile, JSON.stringify(script));
+  }
+
+  /** Make the repo a git repo with one commit, so task runs get review cards. */
+  initGit(): void {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: this.root,
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test',
+          GIT_AUTHOR_EMAIL: 'test@example.com',
+          GIT_COMMITTER_NAME: 'Test',
+          GIT_COMMITTER_EMAIL: 'test@example.com',
+        },
+      });
+    writeFileSync(path.join(this.root, '.gitignore'), '.plans/.specter/\nmock-script.json\n');
+    git('init', '-q');
+    git('config', 'core.autocrlf', 'false');
+    git('add', '-A');
+    git('commit', '-q', '--allow-empty', '-m', 'initial');
+  }
+
+  fileExists(rel: string): boolean {
+    return existsSync(path.join(this.root, rel));
   }
 
   private get scriptFile() {
