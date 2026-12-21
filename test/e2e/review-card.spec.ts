@@ -57,6 +57,9 @@ test('the review card fits a 420 px wide browser', async ({ page, agent }) => {
   await taskItem(page, TOKENS).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Run 1 task' }).click();
   await expect(taskState(page, TOKENS)).toHaveText(/Done/);
+  // Run opens the transcript drawer, which covers a narrow page; close it first.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary', { name: `Transcript of ${TOKENS}` })).toBeHidden();
   const card = taskItem(page, TOKENS).getByRole('region', {
     name: "Review of this task's changes",
   });
