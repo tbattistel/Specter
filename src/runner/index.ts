@@ -13,6 +13,7 @@ import { newId, readJson, updateJson, writeJsonAtomic } from '../store/fsutil.js
 import { planState, stateDir } from '../store/paths.js';
 import { planDirForSlug } from '../store/plans.js';
 import { getProgress, setTaskProgress, type TaskRunStatus } from '../store/progress.js';
+import { finishCheckpoint, startCheckpoint, type CheckpointState } from './checkpoint.js';
 
 /** A run's state: running a task, paused on a failure, finished, or cancelled. */
 export type RunStatus = 'running' | 'paused' | 'done' | 'cancelled';
@@ -28,6 +29,8 @@ export interface RunTask {
   summary?: string;
   startedAt?: string;
   endedAt?: string;
+  /** Git snapshots taken before and after the latest attempt. */
+  checkpoint?: CheckpointState;
 }
 
 /** `runs/<runId>.json`: one queue of tasks, in dependency order. */
@@ -84,6 +87,8 @@ export interface RunnerOptions {
   onEvent?: (e: RunnerEvent) => void;
   /** Folder holding `.specter/config.json`; defaults to the user's home. */
   home?: string;
+  /** Take git snapshots around each attempt (default true; skipped outside git repos). */
+  checkpoints?: boolean;
 }
 
 export class RunError extends Error {
@@ -140,12 +145,14 @@ export class Runner {
   private readonly execute: ExecuteTask;
   private readonly onEvent?: (e: RunnerEvent) => void;
   private readonly home?: string;
+  private readonly checkpoints: boolean;
   private readonly active = new Map<string, Active>();
   private closed = false;
 
   constructor(opts: RunnerOptions) {
     this.root = opts.root;
     this.home = opts.home;
+    this.checkpoints = opts.checkpoints ?? true;
     this.onEvent = opts.onEvent;
     this.execute =
       opts.execute ??
@@ -411,6 +418,7 @@ export class Runner {
         error: undefined,
         outcome: undefined,
         summary: undefined,
+        checkpoint: undefined,
       });
       r.current = task.id;
       await setTaskProgress(this.root, slug, task.id, {
@@ -418,6 +426,8 @@ export class Runner {
         attempts: attempt,
         error: undefined,
       });
+      if (this.checkpoints)
+        task.checkpoint = await startCheckpoint(this.root, slug, task.id, attempt);
       await this.save(r);
 
       const controller = new AbortController();
@@ -447,6 +457,14 @@ export class Runner {
       // Shutting down: leave the record as running so the next start reports it.
       if (this.closed) return;
 
+      if (task.checkpoint)
+        task.checkpoint = await finishCheckpoint(
+          this.root,
+          slug,
+          task.id,
+          attempt,
+          task.checkpoint,
+        );
       task.outcome = res.outcome;
       task.endedAt = now();
       task.summary = res.reported?.summary;

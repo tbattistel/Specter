@@ -10,23 +10,40 @@
 // MOCK_ACP_DELAY_MS adds a pause before the result (default 0).
 // MOCK_ACP_SCRIPT names a JSON file {"<taskId>": "<scenario>"}, re-read on every prompt,
 // that overrides the scenario for the task named in the prompt ("## Your task: <id>:").
-import { readFileSync } from 'node:fs';
+// A script value can also be an object {"scenario", "write", "result"}: "write" maps
+// paths (relative to the session's cwd) to new contents, or null to delete, applied when
+// the edit is allowed; "result" adds fields to the SPECTER_RESULT line.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
 const defaultScenario = process.env.MOCK_ACP_SCENARIO ?? 'success';
 
-function scenarioFor(prompt) {
+function stepFor(prompt) {
   const file = process.env.MOCK_ACP_SCRIPT;
-  if (!file) return defaultScenario;
+  if (!file) return { scenario: defaultScenario };
   const text = prompt.map((b) => (b.type === 'text' ? b.text : '')).join('');
   const taskId = /## Your task: ([^:\s]+):/.exec(text)?.[1];
   const script = JSON.parse(readFileSync(file, 'utf8'));
-  return (taskId && script[taskId]) ?? defaultScenario;
+  const step = (taskId && script[taskId]) ?? defaultScenario;
+  return typeof step === 'string' ? { scenario: step } : { scenario: defaultScenario, ...step };
+}
+
+function applyWrites(cwd, write) {
+  for (const [rel, content] of Object.entries(write ?? {})) {
+    const file = path.resolve(cwd, rel);
+    if (content === null) rmSync(file, { force: true });
+    else {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    }
+  }
 }
 const delay = Number(process.env.MOCK_ACP_DELAY_MS ?? 0);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cancelled = new Map();
+const cwds = new Map();
 
 const app = agent({ name: 'mock-acp-agent' })
   .onRequest(methods.agent.initialize, () => ({
@@ -34,13 +51,18 @@ const app = agent({ name: 'mock-acp-agent' })
     agentCapabilities: {},
     agentInfo: { name: 'mock-acp-agent', version: '1.0.0' },
   }))
-  .onRequest(methods.agent.session.new, () => ({ sessionId: `mock-${process.pid}` }))
+  .onRequest(methods.agent.session.new, ({ params }) => {
+    const sessionId = `mock-${process.pid}`;
+    cwds.set(sessionId, params.cwd ?? process.cwd());
+    return { sessionId };
+  })
   .onNotification(methods.agent.session.cancel, ({ params }) => {
     cancelled.get(params.sessionId)?.();
   })
   .onRequest(methods.agent.session.prompt, async ({ params, client }) => {
     const { sessionId } = params;
-    const scenario = scenarioFor(params.prompt);
+    const step = stepFor(params.prompt);
+    const { scenario } = step;
     const update = (u) => client.notify(methods.client.session.update, { sessionId, update: u });
     const say = (text) =>
       update({
@@ -67,6 +89,7 @@ const app = agent({ name: 'mock-acp-agent' })
       ],
     });
     const allowed = perm.outcome.outcome === 'selected' && perm.outcome.optionId !== 'no';
+    if (allowed) applyWrites(cwds.get(sessionId) ?? process.cwd(), step.write);
     await update({
       sessionUpdate: 'tool_call_update',
       toolCallId: 'tc1',
@@ -80,7 +103,7 @@ const app = agent({ name: 'mock-acp-agent' })
         messageId: 'm2',
         content: {
           type: 'text',
-          text: `All done.\nSPECTER_RESULT ${JSON.stringify({ status, summary })}\n`,
+          text: `All done.\nSPECTER_RESULT ${JSON.stringify({ status, summary, ...step.result })}\n`,
         },
       });
 
