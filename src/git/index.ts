@@ -89,10 +89,14 @@ export async function snapshot(
     // Starting from the real index lets git reuse its stat cache: fast on big repos.
     await copyFile(real, index).catch(() => undefined);
     const env = { ...IDENTITY, GIT_INDEX_FILE: index };
-    const excludes = (opts.exclude ?? [])
-      .map((p) => path.relative(root, p))
-      .filter((p) => p && !p.startsWith('..') && !path.isAbsolute(p))
-      .map((p) => `:(exclude)${p.split(path.sep).join('/')}`);
+    const excludes: string[] = [];
+    for (const abs of opts.exclude ?? []) {
+      const rel = path.relative(root, abs);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      // git refuses to name an ignored path, even to exclude it; it's left out anyway.
+      if (await isIgnored(root, rel)) continue;
+      excludes.push(`:(exclude)${rel.split(path.sep).join('/')}`);
+    }
     await git(root, ['add', '-A', '--', '.', ...excludes], { env });
     const tree = (await git(root, ['write-tree'], { env })).trim();
     const parent = await head(root);
@@ -109,6 +113,16 @@ export async function snapshot(
     return commit;
   } finally {
     await rm(tmp, { recursive: true, force: true });
+  }
+}
+
+/** True when git ignores `rel` (a path relative to `root`). */
+async function isIgnored(root: string, rel: string): Promise<boolean> {
+  try {
+    await git(root, ['check-ignore', '-q', '--no-index', '--', rel]);
+    return true;
+  } catch {
+    return false;
   }
 }
 

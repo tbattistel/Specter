@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   loadConfig,
@@ -7,13 +7,28 @@ import {
   type RunOutcome,
   type TranscriptEntry,
 } from '../acp/index.js';
+import type { ReportedResult } from '../acp/result.js';
 import { loadPlan } from '../plan/load.js';
 import type { PlanJson, PlanTask } from '../plan/types.js';
+import { changedPaths, deleteRefs, resolveRef, restoreFiles, snapshot } from '../git/index.js';
 import { newId, readJson, updateJson, writeJsonAtomic } from '../store/fsutil.js';
 import { planState, stateDir } from '../store/paths.js';
 import { planDirForSlug } from '../store/plans.js';
 import { getProgress, setTaskProgress, type TaskRunStatus } from '../store/progress.js';
-import { finishCheckpoint, startCheckpoint, type CheckpointState } from './checkpoint.js';
+import {
+  checkpointRef,
+  finishCheckpoint,
+  startCheckpoint,
+  type CheckpointState,
+} from './checkpoint.js';
+import {
+  buildTaskReview,
+  getTaskReview,
+  saveTaskReview,
+  summarize,
+  type TaskReview,
+  type TaskReviewSummary,
+} from './review.js';
 
 /** A run's state: running a task, paused on a failure, finished, or cancelled. */
 export type RunStatus = 'running' | 'paused' | 'done' | 'cancelled';
@@ -31,6 +46,8 @@ export interface RunTask {
   endedAt?: string;
   /** Git snapshots taken before and after the latest attempt. */
   checkpoint?: CheckpointState;
+  /** The latest attempt's review card, in short; the full card is in `task-reviews/`. */
+  review?: TaskReviewSummary;
 }
 
 /** `runs/<runId>.json`: one queue of tasks, in dependency order. */
@@ -61,7 +78,7 @@ export interface ExecuteArgs {
 export interface ExecuteResult {
   outcome: RunOutcome;
   error?: string;
-  reported?: { status: string; summary?: string };
+  reported?: ReportedResult;
 }
 
 /** Runs one task; by default a fresh ACP agent session (`runPlanTask`). */
@@ -355,6 +372,98 @@ export class Runner {
     return this.continueRun(record);
   }
 
+  /**
+   * Undo one task attempt: write every file it changed back as it was before the attempt
+   * and delete the files it added. Nothing happens if any of those files changed since the
+   * attempt ended. Commits the agent made stay; the branch and the index are not touched.
+   */
+  async undo(slug: string, taskId: string, attempt: number): Promise<TaskReview> {
+    if (this.closed) throw new RunError(409, 'the server is stopping');
+    for (const r of await this.listRuns(slug))
+      if (r.status === 'running')
+        throw new RunError(
+          409,
+          `run ${r.id} is running; wait for it or cancel it before undoing a task`,
+        );
+    const review = await getTaskReview(this.root, slug, taskId, attempt);
+    if (!review) throw new RunError(404, `no review of ${taskId} attempt ${attempt}`);
+    if (review.undo) throw new RunError(409, `${taskId} attempt ${attempt} is already undone`);
+    if ('unavailable' in review.git)
+      throw new RunError(
+        409,
+        `this attempt has no snapshots to undo from: ${review.git.unavailable}`,
+      );
+    if (!review.files.length) throw new RunError(409, 'this attempt changed no files');
+    const { before, after } = review.git;
+    const kept =
+      (await resolveRef(this.root, checkpointRef(slug, taskId, attempt, 'before'))) === before &&
+      (await resolveRef(this.root, checkpointRef(slug, taskId, attempt, 'after'))) === after;
+    if (!kept)
+      throw new RunError(
+        409,
+        `the snapshots of attempt ${attempt} are gone (Specter keeps the three newest attempts of each task)`,
+      );
+
+    // Snapshot the repo as it is now, so the undo can itself be reversed.
+    const undoRef = checkpointRef(slug, taskId, attempt, 'undo');
+    const current = await snapshot(this.root, {
+      ref: undoRef,
+      message: `specter ${slug} ${taskId} attempt ${attempt} undo`,
+      exclude: [stateDir(this.root)],
+    });
+    const paths = [
+      ...new Set(review.files.flatMap((f) => (f.oldPath ? [f.path, f.oldPath] : [f.path]))),
+    ];
+    const changed = await changedPaths(this.root, after, current, paths);
+    if (changed.length) {
+      await deleteRefs(this.root, [undoRef]);
+      throw new RunError(
+        409,
+        `undid nothing: ${changed.length === 1 ? 'this file' : 'these files'} changed after the task: ${changed.join(', ')}`,
+      );
+    }
+
+    const restored: string[] = [];
+    const deleted: string[] = [];
+    for (const f of review.files) {
+      if (f.status === 'added') deleted.push(f.path);
+      else if (f.status === 'renamed') {
+        deleted.push(f.path);
+        restored.push(f.oldPath ?? f.path);
+      } else restored.push(f.path);
+    }
+    if (restored.length) await restoreFiles(this.root, before, restored);
+    for (const rel of deleted) await this.removeFile(rel);
+
+    review.undo = { at: now(), snapshot: current, restored, deleted };
+    await saveTaskReview(this.root, review);
+    await setTaskProgress(this.root, slug, taskId, { status: 'pending', error: undefined });
+    const plan = await this.loadPlanJson(slug).catch(() => undefined);
+    if (plan?.status === 'done') await this.setPlanStatus(slug, 'in-progress');
+    const run = await this.getRun(slug, review.runId).catch(() => undefined);
+    const inRun = run?.tasks.find((t) => t.id === taskId && t.attempt === attempt);
+    if (run && inRun?.review) {
+      inRun.review = summarize(review);
+      await this.save(run);
+    }
+    return review;
+  }
+
+  /** Delete a file the task added, then any folders it leaves empty (up to the root). */
+  private async removeFile(rel: string): Promise<void> {
+    const base = path.resolve(this.root);
+    const abs = path.resolve(base, rel);
+    if (!abs.startsWith(base + path.sep)) return;
+    await rm(abs, { force: true });
+    for (let dir = path.dirname(abs); dir.startsWith(base + path.sep); dir = path.dirname(dir)) {
+      try {
+        await rmdir(dir);
+      } catch {
+        break;
+      }
+    }
+  }
+
   // ---- internals
 
   private async stoppedRun(slug: string, runId: string, verb: string): Promise<RunRecord> {
@@ -419,6 +528,7 @@ export class Runner {
         outcome: undefined,
         summary: undefined,
         checkpoint: undefined,
+        review: undefined,
       });
       r.current = task.id;
       await setTaskProgress(this.root, slug, task.id, {
@@ -426,12 +536,14 @@ export class Runner {
         attempts: attempt,
         error: undefined,
       });
+      // Set before the snapshot, so a cancel that comes while it is taken still stops the task.
+      const controller = new AbortController();
+      active.controller = controller;
       if (this.checkpoints)
         task.checkpoint = await startCheckpoint(this.root, slug, task.id, attempt);
       await this.save(r);
+      if (r.status !== 'running') controller.abort();
 
-      const controller = new AbortController();
-      active.controller = controller;
       let res: ExecuteResult;
       // cancel() can change the status while the task runs.
       const status = (): RunStatus => r.status;
@@ -457,7 +569,7 @@ export class Runner {
       // Shutting down: leave the record as running so the next start reports it.
       if (this.closed) return;
 
-      if (task.checkpoint)
+      if (task.checkpoint) {
         task.checkpoint = await finishCheckpoint(
           this.root,
           slug,
@@ -465,6 +577,28 @@ export class Runner {
           attempt,
           task.checkpoint,
         );
+        task.review = await buildTaskReview({
+          root: this.root,
+          home: this.home,
+          slug,
+          taskId: task.id,
+          attempt,
+          runId: r.id,
+          agent: r.agent,
+          outcome: res.outcome,
+          checkpoint: task.checkpoint,
+          reported: res.reported,
+        })
+          .then(summarize)
+          .catch((e: unknown) => ({
+            attempt,
+            files: 0,
+            added: 0,
+            removed: 0,
+            flags: 0,
+            unavailable: (e as Error).message,
+          }));
+      }
       task.outcome = res.outcome;
       task.endedAt = now();
       task.summary = res.reported?.summary;

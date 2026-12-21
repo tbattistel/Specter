@@ -1,9 +1,51 @@
 /** The marker the agent must put on its last line. */
 export const RESULT_MARKER = 'SPECTER_RESULT';
 
+/** A place the agent asks a human reviewer to look at. */
+export interface ReviewFocus {
+  file: string;
+  line?: number;
+  why: string;
+}
+
 export interface ReportedResult {
   status: 'success' | 'failure';
   summary?: string;
+  /** Up to three places a human should look, and why. */
+  reviewFocus?: ReviewFocus[];
+  /** Where the agent departed from design.md. */
+  deviations?: string[];
+  /** Tests the agent added or changed. */
+  testsAdded?: string[];
+}
+
+const MAX_TEXT = 300;
+const text = (v: unknown, max = MAX_TEXT) =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
+
+/** Keep the strings of a list, cut to size; anything else gives undefined. */
+function strings(v: unknown, limit: number): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.map((x) => text(x)).filter((x): x is string => !!x);
+  return out.length ? out.slice(0, limit) : undefined;
+}
+
+function focusList(v: unknown): ReviewFocus[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: ReviewFocus[] = [];
+  for (const item of v) {
+    if (!item || typeof item !== 'object') continue;
+    const { file, line, why } = item as Record<string, unknown>;
+    const f = text(file, 500);
+    const w = text(why);
+    if (!f || !w) continue;
+    out.push({
+      file: f,
+      ...(Number.isInteger(line) && (line as number) > 0 ? { line: line as number } : {}),
+      why: w,
+    });
+  }
+  return out.length ? out.slice(0, 3) : undefined;
 }
 
 /**
@@ -35,9 +77,21 @@ export function parseResultLine(text: string): ReportedResult | undefined {
   try {
     const value = JSON.parse(last.slice(RESULT_MARKER.length).trim()) as unknown;
     if (!value || typeof value !== 'object') return undefined;
-    const { status, summary } = value as Record<string, unknown>;
+    const v = value as Record<string, unknown>;
+    const { status, summary } = v;
     if (status !== 'success' && status !== 'failure') return undefined;
-    return { status, summary: typeof summary === 'string' ? summary : undefined };
+    const out: ReportedResult = {
+      status,
+      summary: typeof summary === 'string' ? summary : undefined,
+    };
+    // Optional notes for the reviewer: a bad field is dropped, never the whole line.
+    const reviewFocus = focusList(v.reviewFocus);
+    const deviations = strings(v.deviations, 10);
+    const testsAdded = strings(v.testsAdded, 50);
+    if (reviewFocus) out.reviewFocus = reviewFocus;
+    if (deviations) out.deviations = deviations;
+    if (testsAdded) out.testsAdded = testsAdded;
+    return out;
   } catch {
     return undefined;
   }
