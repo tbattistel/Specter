@@ -94,6 +94,15 @@ export function buildTaskPrompt(
       `When you are done, the LAST line of your final message must be exactly one line of the form:`,
       `${RESULT_MARKER} {"status":"success","summary":"<one sentence on what you did>"}`,
       `If you could not complete the task or an acceptance criterion is not met, use "status":"failure" and say why in "summary". Without this line the task counts as failed.`,
+      [
+        'Add these optional fields to the same JSON to help the person who reviews your change:',
+        '- "reviewFocus": up to three places a human should read, as {"file", "line", "why"}, the riskiest first. Skip style; point at logic, data, security and anything you were unsure of.',
+        '- "deviations": short sentences on where you departed from the design above, and why. Leave it out if you followed it.',
+        '- "testsAdded": the test files (or test names) you added or changed.',
+        'For example:',
+        `${RESULT_MARKER} {"status":"success","summary":"Added the theme toggle","reviewFocus":[{"file":"src/theme.ts","line":42,"why":"new fallback when storage is blocked"}],"deviations":["Kept the setting in localStorage, as the API has no user settings yet"],"testsAdded":["test/theme.test.ts"]}`,
+        'Keep it on one line.',
+      ].join('\n'),
     ].join('\n\n'),
   ];
   return sections.filter(Boolean).join('\n\n');

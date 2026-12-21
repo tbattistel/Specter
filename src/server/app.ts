@@ -8,6 +8,7 @@ import { streamSSE } from 'hono/streaming';
 import { listAgents, loadConfig } from '../acp/index.js';
 import { TASK_ID_PATTERN } from '../plan/validate.js';
 import { RunError, Runner, type ExecuteTask } from '../runner/index.js';
+import { getTaskReview, taskFileDiff } from '../runner/review.js';
 import {
   addComment,
   createDraft,
@@ -325,6 +326,37 @@ export function createApp(opts: AppOptions): ServerApp {
     return c.json({
       events: await readJsonl(planState.transcript(root, slug, taskId, attempt)),
     });
+  });
+
+  // ---- task review cards
+  const taskReviewOf = async (c: Context) => {
+    const { slug } = await snapshotOf(c);
+    const taskId = c.req.param('taskId') ?? '';
+    const attempt = Number(c.req.param('attempt'));
+    const review =
+      TASK_ID_PATTERN.test(taskId) && Number.isInteger(attempt) && attempt >= 1
+        ? await getTaskReview(root, slug, taskId, attempt)
+        : null;
+    if (!review) throw new HttpError(404, `no review of ${taskId} attempt ${attempt}`);
+    return { slug, taskId, attempt, review };
+  };
+
+  app.get('/api/plans/:slug/tasks/:taskId/reviews/:attempt', async (c) => {
+    const { review } = await taskReviewOf(c);
+    return c.json({ review });
+  });
+
+  app.get('/api/plans/:slug/tasks/:taskId/reviews/:attempt/diff', async (c) => {
+    const { review } = await taskReviewOf(c);
+    const file = c.req.query('file') ?? '';
+    const out = await taskFileDiff(root, review, file);
+    if (!out) throw new HttpError(404, `"${file}" is not one of this attempt's files`);
+    return c.json(out);
+  });
+
+  app.post('/api/plans/:slug/tasks/:taskId/reviews/:attempt/undo', async (c) => {
+    const { slug, taskId, attempt } = await taskReviewOf(c);
+    return c.json({ review: await runner.undo(slug, taskId, attempt) });
   });
 
   // ---- drafts (start page)

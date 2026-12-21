@@ -67,13 +67,21 @@ SPECTER_RESULT {"status":"success","summary":"..."}
 | `timed-out` | no end of turn before the timeout; `session/cancel`, then the process is killed |
 | `cancelled` | stopped by the caller                                                           |
 
+The line may also carry notes for the [review card](review-card.md). They are optional; a malformed one is dropped and never changes the outcome:
+
+| Field         | Shape                                    | Meaning                                   |
+| ------------- | ---------------------------------------- | ----------------------------------------- |
+| `reviewFocus` | up to three `{ "file", "line"?, "why" }` | where a human should look, riskiest first |
+| `deviations`  | list of strings                          | where the agent departed from design.md   |
+| `testsAdded`  | list of strings                          | tests the agent added or changed          |
+
 ## Transcripts
 
 Every event is appended to `.plans/.specter/plans/<slug>/transcripts/<taskId>/<attempt>.jsonl`: `start` (with the prompt), `session`, each `update` (`session/update` payload), `permission` decisions, `stderr`, `stop` and `end`.
 
 ## Testing
 
-`test/mock-acp-agent.mjs` is a scriptable ACP agent; set `MOCK_ACP_SCENARIO` to `success`, `failure`, `no-result`, `crash`, `hang` or `cancel`.
+`test/mock-acp-agent.mjs` is a scriptable ACP agent; set `MOCK_ACP_SCENARIO` to `success`, `failure`, `no-result`, `crash`, `hang` or `cancel`. A `MOCK_ACP_SCRIPT` entry can also be `{ "scenario", "write", "result" }`: `write` maps paths to new contents (or `null` to delete) and `result` adds fields to the result line.
 
 ## Run queue
 
