@@ -45,7 +45,7 @@ jobs:
 
   build:
     needs: checks
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -112,10 +112,11 @@ jobs:
           retention-days: 3
 
   # The checks are skipped on pull requests, and a skipped job would skip everything after
-  # it, so these jobs say to run unless something failed.
+  # it, so these jobs check the job they need instead. A job the runners never picked up
+  # ends as cancelled, not failed, so they require success.
   assemble:
     needs: build
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -151,7 +152,7 @@ jobs:
 
   install-test:
     needs: assemble
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() && needs.assemble.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -192,7 +193,7 @@ jobs:
 
   publish:
     needs: install-test
-    if: ${{ !failure() && !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && needs.install-test.result == 'success' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
