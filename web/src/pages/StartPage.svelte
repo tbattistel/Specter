@@ -197,6 +197,13 @@
 {:else if !draft}
   <p class="muted">Loading…</p>
 {:else}
+  {#if slug && plan}
+    <!-- On every tab: where the plan stands and the way to its own page. -->
+    <div class="status top">
+      {#if planListening}<span class="listening">Agent is listening</span>{/if}
+      <a href={href(`/plans/${slug}`)} onclick={linkClick}>Open the full plan →</a>
+    </div>
+  {/if}
   <PlanTabs {tabs}>
     {#snippet children(tab)}
       {#if tab === 'requirements'}
@@ -290,10 +297,6 @@
             {/if}
           </div>
         {:else if slug && plan}
-          <div class="status">
-            {#if planListening}<span class="listening">Agent is listening</span>{/if}
-            <a href={href(`/plans/${slug}`)} onclick={linkClick}>Open the full plan →</a>
-          </div>
           {#if detail}
             <QuestionCard
               {slug}
@@ -496,6 +499,9 @@
   }
   .status a {
     margin-left: auto;
+  }
+  .status.top {
+    margin: 0 0 0.75rem;
   }
   .small-btn {
     padding: 0.2rem 0.7rem;
