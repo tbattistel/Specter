@@ -1,6 +1,6 @@
 # Specter v1 — build plan
 
-**Status:** built (tasks 1–11). Kept as history; what's still open is in the [GitHub project](https://github.com/users/tbattistel/projects/2) · **Created:** 2026-12-01 · **Updated:** 2026-12-21 (smoke tests and docs)
+**Status:** built (tasks 1–11). Kept as history; what's still open is in the [GitHub issues](https://github.com/tbattistel/Specter/issues) · **Created:** 2026-12-01 · **Updated:** 2026-12-21 (smoke tests and docs)
 
 Specter gives any coding agent a Cursor-style planning page. You talk to **your own agent** (in Cursor, Codex or Claude Code); the agent writes and edits the plan files; the plan page, open in that tool's built-in browser, updates instantly.
 
@@ -342,7 +342,7 @@ Built notes: no release was published (the `v0.1.0-rc.1` tag wasn't pushed), so 
 
 ## Open items
 
-These moved to the [GitHub project](https://github.com/users/tbattistel/projects/2), under "Ship v0.1.0", along with the unticked checkboxes above. Settled while building:
+These moved to the [GitHub issues](https://github.com/tbattistel/Specter/issues), under the "Ship v0.1.0" epic, along with the unticked checkboxes above. Settled while building:
 
 - Confirm the command that starts Cursor's CLI in ACP mode: confirmed in `s-acp`: `agent acp` (older installs: `cursor-agent acp`).
 - Confirm Kiro's bugfix-spec structure: confirmed in `s-foundation` (headings and WHEN … THEN templates match; Specter adds C/E/U IDs). See docs/plan-format.md.
