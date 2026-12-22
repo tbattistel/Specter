@@ -4,7 +4,8 @@ export const STATUS_LABEL: Record<PlanStatus, string> = {
   draft: 'Draft',
   interviewing: 'Interviewing',
   'ready-for-review': 'Ready for review',
-  approved: 'Approved',
+  // Older plans only; there is no approval step any more.
+  approved: 'Ready',
   'in-progress': 'In progress',
   done: 'Done',
 };

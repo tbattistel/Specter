@@ -7,7 +7,7 @@ You talk to **your own coding agent** (Claude Code, Cursor or Codex). The agent 
 - **`/make-plan <idea>`** opens a compact start form. The agent writes a first draft of the whole spec, then asks you a few questions on the page, one at a time, each chosen from your previous answer. Every answer refines the plan live.
 - **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan dark-mode`).
 - Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, on one page with diagrams.
-- **Comments from the page reach your agent**, and approved tasks can be run from the page, each in a fresh agent session over ACP (Agent Client Protocol).
+- **Comments from the page reach your agent**, and tasks can be run from the page once the interview is over, each in a fresh agent session over ACP (Agent Client Protocol).
 - **Your repo's agent rules apply.** Plans and task runs follow the AGENTS.md, CLAUDE.md, Cursor rules and Kiro steering already in the repo, whichever agent runs them (`specter rules` lists what was found).
 
 Contents: [Install](#install) · [Your first plan](#your-first-plan-in-claude-code) · [Updating](#updating) · [How it works](#how-it-works) · [Running tasks](#running-tasks-with-an-agent) · [Where things are stored](#where-things-are-stored) · [Developing Specter](#developing-specter) · [Status](#status)
@@ -97,7 +97,7 @@ The hook runs `specter inbox --all --hook` before each of your messages: it adds
 5. Click **Start Plan**. Claude reads the repo and writes a first draft of the requirements, design and tasks into `.plans/<slug>/`. The page's Design and Tasks tabs fill in as it writes; follow the link to the full plan page.
 6. **The interview:** a question card appears on the plan page with 2–4 suggested answers and a text box. Click an answer or type your own; Claude edits the plan (the changed sections flash) and asks the next question. **Skip** asks something else; **Finish early** ends the interview. You can answer in the Claude Code chat instead.
 7. When the interview ends the plan is **Ready for review**. Comment on any section, requirement or task with its **Comment** button (Claude gets the comment with your next message), or keep refining in chat.
-8. Click **Approve**. The plan's files in `.plans/<slug>/` are ordinary files to commit with your code.
+8. Tick the tasks to start and click **Run**, or keep refining the plan first. The plan's files in `.plans/<slug>/` are ordinary files to commit with your code.
 
 `/open-plan` brings the Plans page back later; `/open-plan <slug>` opens one plan. `specter stop` stops the repo's server; any later command starts it again.
 
@@ -131,7 +131,7 @@ sequenceDiagram
     G-->>A: the answer
     A->>A: edit the plan, choose the next question
   end
-  U->>P: Approve
+  U->>P: Run tasks
 ```
 
 - **Your agent does the planning.** Specter has no model of its own: the skills tell your agent how to use the `specter` CLI, and the page shows the result.
@@ -150,11 +150,11 @@ Each plan is a folder, easy to read in a pull request:
   design.md          design or fix design, with Mermaid diagrams
 ```
 
-Statuses go `draft` → `interviewing` → `ready-for-review` → `approved` → `in-progress` → `done`. `specter validate <slug>` checks a plan and names the file, field and task for each problem. The full reference, including the `kind` and `parentId` fields reserved for future multi-plan projects (`kind: "project"` is rejected in v1), is [`docs/plan-format.md`](docs/plan-format.md); two examples are in [`examples/`](examples/). Every CLI command is in [`docs/cli.md`](docs/cli.md).
+Statuses go `draft` → `interviewing` → `ready-for-review` → `in-progress` → `done`. There is no approval step: tasks can run from `ready-for-review` on, and the first run moves the plan to `in-progress`. `specter validate <slug>` checks a plan and names the file, field and task for each problem. The full reference, including the `kind` and `parentId` fields reserved for future multi-plan projects (`kind: "project"` is rejected in v1), is [`docs/plan-format.md`](docs/plan-format.md); two examples are in [`examples/`](examples/). Every CLI command is in [`docs/cli.md`](docs/cli.md).
 
 ## Running tasks with an agent
 
-Each task shows its heading, its status and one line of toggles (**Description**, **Acceptance checks**, **Comment**, and **Review** after a run); one panel opens at a time. Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
+Each task shows its heading, its status and one line of toggles (**Description**, **Acceptance checks**, **Comment**, and **Review** after a run); one panel opens at a time. Once the interview is over, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
 
 Built-in agents (install the adapter or CLI yourself):
 

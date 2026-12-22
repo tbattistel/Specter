@@ -35,6 +35,7 @@
     },
     "status": {
       "type": "string",
+      "description": "Tasks can run from ready-for-review on. \"approved\" is accepted from older plans and treated like ready-for-review.",
       "enum": ["draft", "interviewing", "ready-for-review", "approved", "in-progress", "done"]
     },
     "interview": {

@@ -5,7 +5,7 @@ const TOKENS = 'Theme tokens';
 const MIGRATION = 'db/migrations/001_theme.sql';
 
 test.beforeEach(async ({ agent }) => {
-  await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'approved' });
+  await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'ready-for-review' });
   await agent.useMockAgent({
     script: {
       't-theme-tokens': {

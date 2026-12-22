@@ -72,7 +72,7 @@ export function taskControls(
   return { retry: 'new', skip: false };
 }
 
-/** Run controls the task list shows once the plan is approved. */
+/** Run controls the task list shows once the interview is over. */
 export interface TaskRunUi {
   /** Checkboxes are enabled (no run is going). */
   selectable: boolean;

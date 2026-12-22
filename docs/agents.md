@@ -1,6 +1,6 @@
 # Agents (ACP)
 
-Specter runs approved tasks with coding agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), on stdio. Each task gets a fresh agent process and session in the repo root. All ACP code is in `src/acp`.
+Specter runs a plan's tasks with coding agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), on stdio. Each task gets a fresh agent process and session in the repo root. All ACP code is in `src/acp`.
 
 ## Built-in agents
 
@@ -98,7 +98,7 @@ The server's runner (`src/runner`) runs the selected tasks one at a time in depe
 | Endpoint                                              | Does                                         |
 | ----------------------------------------------------- | -------------------------------------------- |
 | `GET /api/agents`                                     | Agents for the picker, and the default       |
-| `POST /api/plans/:slug/runs` `{taskIds, agent?}`      | Start a run (the plan must be approved)      |
+| `POST /api/plans/:slug/runs` `{taskIds, agent?}`      | Start a run (the interview must be over)     |
 | `POST /api/plans/:slug/runs/:runId/retry` `{taskId?}` | Retry a failed task and continue             |
 | `POST /api/plans/:slug/runs/:runId/skip` `{taskId}`   | Skip a failed or pending task                |
 | `POST /api/plans/:slug/runs/:runId/cancel`            | Stop the agent; remaining tasks stay pending |

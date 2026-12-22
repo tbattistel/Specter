@@ -23,7 +23,6 @@ import {
   readJsonl,
   respondToQuestion,
   submitDraft,
-  updateJson,
   type DraftAnswers,
 } from '../store/index.js';
 import { PlanWatcher, unreadCount, type WatchEvent } from '../watch/index.js';
@@ -56,7 +55,6 @@ export interface ServerApp {
 
 const DRAFT_ID = /^d_[a-z0-9]+$/;
 const RUN_ID = /^[A-Za-z0-9_-]+$/;
-const APPROVABLE = new Set(['draft', 'interviewing', 'ready-for-review']);
 
 class HttpError extends Error {
   constructor(
@@ -98,7 +96,7 @@ const PLACEHOLDER = `<!doctype html><meta charset="utf-8"><title>Specter</title>
 <h1>Specter</h1><p>The server is running, but the web UI hasn't been built. Run <code>npm run build</code>.</p>`;
 
 /**
- * The HTTP app: REST endpoints for plans, drafts, questions, comments, approval,
+ * The HTTP app: REST endpoints for plans, drafts, questions, comments,
  * progress, runs and transcripts; one SSE stream of live changes; and the UI pages.
  * Everything except static assets needs the per-server token.
  */
@@ -198,19 +196,6 @@ export function createApp(opts: AppOptions): ServerApp {
       listening: watcher.getListening().plans.includes(slug),
       unread: await unreadCount(root, slug),
     });
-  });
-
-  app.post('/api/plans/:slug/approve', async (c) => {
-    const snap = await snapshotOf(c);
-    if (!snap.ok) throw new HttpError(409, 'the plan has validation errors; fix them first');
-    const file = path.join(planDirForSlug(root, snap.slug)!, 'plan.json');
-    const updated = await updateJson<Record<string, unknown>>(file, {}, (json) => {
-      if (!APPROVABLE.has(String(json.status)))
-        throw new HttpError(409, `the plan is already ${String(json.status)}`);
-      return { ...json, status: 'approved', updatedAt: new Date().toISOString() };
-    });
-    await watcher.refresh();
-    return c.json({ status: updated.status });
   });
 
   app.get('/api/plans/:slug/progress', async (c) =>

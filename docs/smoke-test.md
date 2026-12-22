@@ -14,11 +14,11 @@ Use a real repo, a fresh agent session and an installed `specter` (release binar
    - at least two questions answered on the page, each followed by visible plan edits and a new question; one answered in chat instead;
    - one question left past the 100-second timeout: the agent re-runs `specter ask` and the card stays;
    - Skip, then Finish early;
-   - status reaches Ready for review; Approve works.
+   - status reaches Ready for review; Run is offered on the tasks.
 4. With no question open, add a comment on a requirement, then send the agent any message: the comment reaches it (through the hook, or because the skill ran `specter inbox`).
 5. `git status` in the repo shows only `.plans/<slug>/`, nothing under `.plans/.specter/`.
 6. `/open-plan` opens the Plans page; `/open-plan <slug>` opens the plan.
-7. Optional: approve a plan and run one task with this agent from the plan page.
+7. Optional: run one task with this agent from the plan page.
 
 ## Results
 

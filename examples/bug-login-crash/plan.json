@@ -5,7 +5,7 @@
   "type": "bugfix",
   "title": "Login page crashes when the email has a plus sign",
   "overview": "Signing in with an address like ana+work@example.com throws in the email validator and shows a blank page. The fix makes the validator accept plus-addressing without loosening other checks.",
-  "status": "approved",
+  "status": "ready-for-review",
   "interview": { "asked": 2, "total": 2 },
   "tasks": [
     {

@@ -64,7 +64,7 @@ specter ask <slug> --question "<question>" --option "<answer 1>" --option "<answ
 
 Good questions target the biggest remaining gap or risk: scope boundaries, behavior at edge cases, error handling, data and migrations, who the user is, how "done" is measured. Don't ask what the code already tells you. Don't ask two things at once.
 
-When the interview ends (nothing important left, N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or click **Approve**.
+When the interview ends (nothing important left, N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or tick tasks on the page and click **Run**.
 
 ## Spec-writing rules
 
