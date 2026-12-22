@@ -48,7 +48,6 @@ One server per repo on `127.0.0.1` and a random port; under WSL it also listens 
 | `GET /api/health`                                             | Version, root and process ID                                                                |
 | `GET /api/plans`                                              | Plan summaries (as `specter list --json`)                                                   |
 | `GET /api/plans/:slug`                                        | The plan, validation issues, progress, questions, unread count, agent listening             |
-| `POST /api/plans/:slug/approve`                               | Set status to `approved` (only a valid plan that isn't approved yet)                        |
 | `POST /api/plans/:slug/questions/:id`                         | `{ "action": "answer", "answer": "…" }`, `{ "action": "skip" }` or `"finish"`               |
 | `POST /api/plans/:slug/comments`                              | `{ "target": "R1.2", "text": "…" }`: save to the inbox                                      |
 | `GET /api/plans/:slug/progress`, `/questions`                 | State files                                                                                 |

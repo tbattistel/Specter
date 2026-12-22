@@ -1,5 +1,6 @@
 export type PlanType = 'feature' | 'bugfix';
 
+/** `approved` only appears in older plans; there is no approval step, and it runs like `ready-for-review`. */
 export type PlanStatus =
   'draft' | 'interviewing' | 'ready-for-review' | 'approved' | 'in-progress' | 'done';
 

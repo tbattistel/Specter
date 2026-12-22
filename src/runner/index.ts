@@ -45,6 +45,8 @@ export interface RunTask {
   error?: string;
   /** The agent's own summary from its result line. */
   summary?: string;
+  /** The task as it was written when the run started, so it's clear what was run. */
+  ran?: { title: string; description: string; acceptance: string[] };
   startedAt?: string;
   endedAt?: string;
   /** Git snapshots taken before and after the latest attempt. */
@@ -120,7 +122,10 @@ export class RunError extends Error {
   }
 }
 
-const RUNNABLE_PLAN = new Set(['approved', 'in-progress', 'done']);
+/** Tasks can run once the interview is over. `approved` is a status from older plans. */
+const RUNNABLE_PLAN = new Set(['ready-for-review', 'approved', 'in-progress', 'done']);
+/** Statuses that move to `in-progress` when the first run starts. */
+const NOT_STARTED = new Set(['ready-for-review', 'approved']);
 const FINISHED = new Set<TaskRunStatus>(['succeeded', 'skipped']);
 const INTERRUPTED = 'interrupted: the server stopped while this task was running';
 
@@ -257,7 +262,12 @@ export class Runner {
     if (this.closed) throw new RunError(409, 'the server is stopping');
     const plan = await this.loadPlanJson(slug);
     if (!RUNNABLE_PLAN.has(plan.status))
-      throw new RunError(409, `approve the plan before running tasks (it is ${plan.status})`);
+      throw new RunError(
+        409,
+        plan.status === 'interviewing'
+          ? 'the interview is still going; finish or skip the questions before running tasks'
+          : `this plan can't run tasks yet (it is ${plan.status}); finish writing it first`,
+      );
     const ids = [...new Set(opts.taskIds ?? [])];
     if (!ids.length) throw new RunError(400, 'select at least one task');
     const known = new Set(plan.tasks.map((t) => t.id));
@@ -303,11 +313,18 @@ export class Runner {
       status: 'running',
       createdAt: now(),
       updatedAt: now(),
-      tasks: orderTasks(plan.tasks, ids).map((id) => ({ id, status: 'pending' })),
+      tasks: orderTasks(plan.tasks, ids).map((id) => {
+        const t = plan.tasks.find((x) => x.id === id)!;
+        return {
+          id,
+          status: 'pending',
+          ran: { title: t.title, description: t.description, acceptance: t.acceptance },
+        };
+      }),
     };
     for (const t of record.tasks)
       await setTaskProgress(this.root, slug, t.id, { status: 'pending' });
-    if (plan.status === 'approved') await this.setPlanStatus(slug, 'in-progress');
+    if (NOT_STARTED.has(plan.status)) await this.setPlanStatus(slug, 'in-progress');
     await this.save(record);
     this.launch(record);
     return record;

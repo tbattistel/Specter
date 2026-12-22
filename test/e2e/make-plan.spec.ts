@@ -76,9 +76,10 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
 
   await expect(page.getByText('3 questions answered')).toBeVisible();
   await expect(page.getByText('Earlier questions (3)')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.locator('.plan-head')).toContainText('Approved');
-  expect((await agent.readPlan(SLUG)).status).toBe('approved');
+  // With the interview over, tasks can run straight away: there is no Approve button.
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run \d+ tasks?$/ })).toBeVisible();
+  expect((await agent.readPlan(SLUG)).status).toBe('ready-for-review');
 });
 
 test('Make plan button: the draft waits for a later /make-plan', async ({ page, agent }) => {

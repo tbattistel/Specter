@@ -25,8 +25,4 @@ export function answerQuestion(
   });
 }
 
-export function approvePlan(slug: string) {
-  return api<{ status: string }>(`/api/plans/${encodeURIComponent(slug)}/approve`, { body: {} });
-}
-
 export type { PlanDetail };

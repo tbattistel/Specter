@@ -16,8 +16,8 @@ const EXAMPLE = path.join(here, '..', 'examples', 'feature-dark-mode');
 const [T1, T2, T3] = ['t-theme-tokens', 't-theme-store', 't-settings-toggle'] as const;
 const ALL = [T3, T2, T1];
 
-/** A repo with the example plan (approved) and a mock agent scripted per task. */
-async function repo(status = 'approved') {
+/** A repo with the example plan (ready to run) and a mock agent scripted per task. */
+async function repo(status = 'ready-for-review') {
   const root = await tempRepo();
   const dir = path.join(root, '.plans', 'feature-dark-mode');
   await cp(EXAMPLE, dir, { recursive: true });
@@ -68,6 +68,10 @@ describe('run queue with the mock ACP agent', () => {
 
     let run = await runner.startRun('feature-dark-mode', { taskIds: ALL });
     expect(run.tasks.map((t) => t.id)).toEqual([T1, T2, T3]);
+    // Each run keeps the task text it ran.
+    expect(run.tasks[0]?.ran).toMatchObject({ title: 'Theme tokens' });
+    expect(run.tasks[0]?.ran?.acceptance.length).toBeGreaterThan(0);
+    // The first run moves a ready plan to in-progress; there is no approval step.
     expect(await planStatus()).toBe('in-progress');
     await runner.idle();
     run = await runner.getRun('feature-dark-mode', run.id);
@@ -165,12 +169,17 @@ describe('run queue with the mock ACP agent', () => {
 describe('run queue rules', () => {
   const fast: ExecuteTask = async () => ({ outcome: 'succeeded' });
 
-  it('needs an approved plan, known tasks, and dependencies selected or done', async () => {
-    const draft = await repo('draft');
-    const r1 = new Runner({ root: draft.root, home: draft.home, execute: fast });
+  it('needs the interview over, known tasks, and dependencies selected or done', async () => {
+    const interviewing = await repo('interviewing');
+    const r1 = new Runner({ root: interviewing.root, home: interviewing.home, execute: fast });
     await expect(r1.startRun('feature-dark-mode', { taskIds: [T1] })).rejects.toThrow(
-      /approve the plan/,
+      /interview is still going/,
     );
+    // A plan saved as approved by an older Specter still runs.
+    const old = await repo('approved');
+    const r2 = new Runner({ root: old.root, home: old.home, execute: fast });
+    await r2.startRun('feature-dark-mode', { taskIds: [T1] });
+    await r2.idle();
 
     const { root, home } = await repo();
     const runner = new Runner({ root, home, execute: fast });

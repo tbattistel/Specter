@@ -6,7 +6,7 @@ const STORE = 'Theme preference store';
 const TOGGLE = 'Settings toggle';
 
 test.beforeEach(async ({ agent }) => {
-  await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'approved' });
+  await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'ready-for-review' });
 });
 
 test('a single run', async ({ page, agent }) => {

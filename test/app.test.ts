@@ -135,14 +135,8 @@ describe('plans API', () => {
     expect((await post(`/api/plans/${SLUG}/questions/x`, { action: 'nope' })).status).toBe(400);
   });
 
-  it('approves a plan once', async () => {
-    const res = await post(`/api/plans/${SLUG}/approve`, {});
-    expect(await res.json()).toEqual({ status: 'approved' });
-    const json = JSON.parse(await readFile(path.join(planDir, 'plan.json'), 'utf8')) as {
-      status: string;
-    };
-    expect(json.status).toBe('approved');
-    expect((await post(`/api/plans/${SLUG}/approve`, {})).status).toBe(409);
+  it('has no approve endpoint', async () => {
+    expect((await post(`/api/plans/${SLUG}/approve`, {})).status).toBe(404);
   });
 
   it('returns empty runs and transcripts until the runner writes them', async () => {

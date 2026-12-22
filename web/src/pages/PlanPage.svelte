@@ -10,7 +10,6 @@
   import { getPlan, type PlanDetail } from '../lib/api.js';
   import { taskAnchor } from '../lib/coverage.js';
   import { live, onLive } from '../lib/live.svelte.js';
-  import { approvePlan } from '../lib/planApi.js';
   import { href, linkClick } from '../lib/router.svelte.js';
   import BugAnalysis from '../plan/BugAnalysis.svelte';
   import QuestionCard from '../plan/QuestionCard.svelte';
@@ -42,11 +41,12 @@
 
   let { slug }: { slug: string } = $props();
 
+  /** Plan statuses whose tasks can run. `approved` comes from older plans. */
+  const RUNNABLE = ['ready-for-review', 'approved', 'in-progress', 'done'];
+
   let detail = $state<PlanDetail | undefined>();
   let error = $state('');
   let removed = $state(false);
-  let approving = $state(false);
-  let approveError = $state('');
   /** Sections that just changed on disk, highlighted briefly. */
   let flash = $state<Record<string, boolean>>({});
 
@@ -132,8 +132,7 @@
     } catch (e) {
       error = (e as Error).message;
     }
-    if (detail?.plan && ['approved', 'in-progress', 'done'].includes(detail.plan.json.status))
-      await loadRuns();
+    if (detail?.plan && RUNNABLE.includes(detail.plan.json.status)) await loadRuns();
     if (drawer) void openTranscript(drawer.taskId, drawer.attempt);
   }
 
@@ -182,17 +181,15 @@
   const isBug = $derived(plan?.type === 'bugfix');
   const errors = $derived(detail?.issues.filter((i) => i.severity === 'error') ?? []);
   const listening = $derived(live.listening.plans.includes(slug));
-  const canApprove = $derived(
-    !!plan && ['draft', 'interviewing', 'ready-for-review'].includes(plan.status),
-  );
   const titles = $derived(new Map((plan?.tasks ?? []).map((t) => [t.id, t.title])));
 
-  const canRun = $derived(!!plan && ['approved', 'in-progress', 'done'].includes(plan.status));
+  // Tasks can run once the interview is over; there is no approval step.
+  const canRun = $derived(!!plan && RUNNABLE.includes(plan.status));
   const runRunning = $derived(run?.status === 'running');
   const progress = $derived(detail?.progress ?? { tasks: {} });
   const selected = $derived(picked ?? (plan ? defaultSelection(plan.tasks, progress) : []));
 
-  // Approval happens while the page is open: fetch agents and runs then.
+  // The interview can end while the page is open: fetch agents and runs then.
   $effect(() => {
     if (canRun && !agents.length) void loadRuns();
   });
@@ -295,18 +292,6 @@
     { id: 'tasks', label: 'Tasks' },
   ]);
 
-  async function approve() {
-    approving = true;
-    approveError = '';
-    try {
-      await approvePlan(slug);
-    } catch (e) {
-      approveError = (e as Error).message;
-    } finally {
-      approving = false;
-    }
-  }
-
   function jumpToTask(id: string) {
     const el = document.getElementById(taskAnchor(id));
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -370,18 +355,7 @@
           </div>
           <div class="title-row">
             <h1>{plan.title}</h1>
-            {#if canApprove}
-              <button
-                class="btn primary"
-                onclick={approve}
-                disabled={approving || !detail.ok}
-                title={detail.ok ? 'Approve this plan' : 'Fix the errors before approving'}
-              >
-                {approving ? 'Approving…' : 'Approve'}
-              </button>
-            {/if}
           </div>
-          {#if approveError}<p class="error-box">{approveError}</p>{/if}
         </header>
 
         <QuestionCard
