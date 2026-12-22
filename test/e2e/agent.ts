@@ -192,6 +192,7 @@ export class FakeAgent {
   async useMissingAgent(): Promise<() => Promise<void>> {
     const command = path.join(this.root, 'bin', 'fake-acp');
     await this.writeJson(path.join(this.root, '.plans', 'specter.config.json'), {
+      defaultAgent: 'fake',
       agents: {
         fake: { label: 'Fake agent', command, installCommand: 'npm i -g fake-acp' },
       },
