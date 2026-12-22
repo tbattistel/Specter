@@ -40,6 +40,15 @@ Involvement decides what you ask about:
 
 N is an upper bound and a guideline, not a target. Stop as soon as no remaining question would change the plan in a way the user cares about, at their involvement level. Don't go past N unless the user asks for more.
 
+**Work silently during the interview.** The page is where the user is looking; text in your chat thread competes with it. Between the first question and the end of the interview, write nothing in chat except:
+
+- one line when the interview starts ("Questions are on the page: <url>"),
+- one line when it ends (see below),
+- an error you can't fix yourself,
+- something the page can't show, such as an image, a diagram or a side-by-side comparison of options.
+
+When you put something in chat for a question, say so in the question itself, for example "Which layout? (Both are sketched in the chat.)". Don't narrate what you're reading, summarize answers back, or announce the next question; just edit the plan and ask it. Re-running `specter ask` after exit code 3 is also silent.
+
 Ask one question at a time:
 
 ```
