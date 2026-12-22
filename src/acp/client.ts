@@ -8,7 +8,7 @@ import {
 } from '@agentclientprotocol/sdk';
 import { appendJsonl } from '../store/fsutil.js';
 import { VERSION } from '../version.js';
-import type { ResolvedAgent } from './config.js';
+import { agentInstalled, missingAgentMessage, type ResolvedAgent } from './config.js';
 import { answerPermission } from './permissions.js';
 import { killTree, spawnAgent } from './process.js';
 import { classifyTurn, type ReportedResult, type RunOutcome } from './result.js';
@@ -107,6 +107,15 @@ export async function runAgentTask(opts: RunTaskOptions): Promise<RunTaskResult>
     prompt: opts.prompt,
   });
   for (const note of opts.notes ?? []) log({ type: 'stderr', text: `specter: ${note}\n` });
+
+  // A missing command would fail with a bare ENOENT (or, on Windows, a cmd.exe message);
+  // say which command is missing and how to install it instead.
+  if (!agentInstalled(agent, cwd)) {
+    const error = missingAgentMessage(agent);
+    log({ type: 'end', outcome: 'crashed', error });
+    await writes;
+    return { outcome: 'crashed', error, text: '', durationMs: Date.now() - started };
+  }
 
   // Reply text: agent message chunks, with a line break between separate messages.
   let text = '';

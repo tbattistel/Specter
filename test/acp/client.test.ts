@@ -71,6 +71,27 @@ describe('runAgentTask against the mock agent', async () => {
     expect(result.error).toMatch(/SPECTER_RESULT/);
   });
 
+  it('names a missing command and how to install it, not ENOENT', async () => {
+    const agent = resolveAgent(
+      {
+        agents: {
+          claude: {
+            label: 'Claude Code',
+            command: 'specter-test-missing-agent',
+            installCommand: 'npm i -g @agentclientprotocol/claude-agent-acp',
+          },
+        },
+      },
+      'claude',
+    );
+    const { result, entries } = await run('success', { agent });
+    expect(result.outcome).toBe('crashed');
+    expect(result.error).toMatch(/"specter-test-missing-agent" isn't installed/);
+    expect(result.error).toMatch(/npm i -g @agentclientprotocol\/claude-agent-acp/);
+    expect(result.error).not.toMatch(/ENOENT/);
+    expect(entries.at(-1)).toMatchObject({ type: 'end', outcome: 'crashed' });
+  });
+
   it('classifies a crash', async () => {
     const { result, entries } = await run('crash');
     expect(result.outcome).toBe('crashed');

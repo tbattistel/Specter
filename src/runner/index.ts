@@ -1,7 +1,10 @@
 import { readdir, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  agentInstalled,
+  defaultAgentName,
   loadConfig,
+  missingAgentMessage,
   resolveAgent,
   runPlanTask,
   type RunOutcome,
@@ -279,7 +282,10 @@ export class Runner {
 
     let agent: string;
     try {
-      agent = resolveAgent(await loadConfig(this.root, { home: this.home }), opts.agent).name;
+      const config = await loadConfig(this.root, { home: this.home });
+      const resolved = resolveAgent(config, opts.agent ?? defaultAgentName(config, this.root));
+      if (!agentInstalled(resolved, this.root)) throw new Error(missingAgentMessage(resolved));
+      agent = resolved.name;
     } catch (e) {
       throw new RunError(400, (e as Error).message);
     }
