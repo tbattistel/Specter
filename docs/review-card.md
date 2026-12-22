@@ -1,6 +1,6 @@
 # Review card after each task run
 
-When a task attempt ends, the plan page shows a small card on that task: what changed, which files deserve a human look and why, the agent's own notes for the reviewer, and an **Undo** that puts back only what that attempt changed. The card says **Needs a look** or **Low risk**; it never says approved.
+When a task attempt ends, the plan page shows a small card on that task: what changed, which files deserve a human look and why, the agent's own notes for the reviewer, and an **Undo** that puts back only what that attempt changed. The card says **Needs a look** or **Low risk**; it never says approved. It sits behind the task's **Review** toggle, which opens by itself when a task finishes while the page is open; reviews that were already there when the page loaded stay closed.
 
 ## Snapshots
 

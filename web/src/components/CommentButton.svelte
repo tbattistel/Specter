@@ -5,9 +5,17 @@
     slug,
     target,
     label = 'Comment',
-  }: { slug: string; target: string; label?: string } = $props();
-
-  let open = $state(false);
+    open = $bindable(false),
+    showTrigger = true,
+  }: {
+    slug: string;
+    target: string;
+    label?: string;
+    /** Whether the comment box is showing; bind it to open or close the box from outside. */
+    open?: boolean;
+    /** False when another control opens the box, e.g. a toggle in the task list. */
+    showTrigger?: boolean;
+  } = $props();
   let text = $state('');
   let sending = $state(false);
   let error = $state('');
@@ -16,10 +24,16 @@
 
   function toggle() {
     open = !open;
-    result = undefined;
-    error = '';
-    if (open) queueMicrotask(() => box?.focus());
   }
+
+  // Each time the box opens, start fresh and put the cursor in it.
+  $effect(() => {
+    if (open) {
+      result = undefined;
+      error = '';
+      queueMicrotask(() => box?.focus());
+    }
+  });
 
   async function send(e?: Event) {
     e?.preventDefault();
@@ -44,15 +58,17 @@
 </script>
 
 <span class="comment">
-  <button
-    type="button"
-    class="trigger"
-    aria-expanded={open}
-    title="Comment on {target}"
-    onclick={toggle}
-  >
-    💬 {label}
-  </button>
+  {#if showTrigger}
+    <button
+      type="button"
+      class="trigger"
+      aria-expanded={open}
+      title="Comment on {target}"
+      onclick={toggle}
+    >
+      💬 {label}
+    </button>
+  {/if}
   {#if result && !open}
     <span class="chip {result}" role="status">
       {result === 'listening'

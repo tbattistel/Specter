@@ -22,6 +22,30 @@
     run?: TaskRunUi;
   } = $props();
 
+  type Panel = 'description' | 'checks' | 'comment' | 'review';
+  /** The one open panel of each task, by task ID. Kept across live updates. */
+  let panels = $state<Record<string, Panel | undefined>>({});
+  function toggle(id: string, panel: Panel) {
+    panels[id] = panels[id] === panel ? undefined : panel;
+  }
+
+  // A review that arrives while the page is open (a task just finished) opens by itself,
+  // unless another panel of that task is open. Reviews already there on load stay closed.
+  // Not reactive on purpose: it only remembers which reviews were already seen.
+  let seenReviews: Record<string, true> | undefined;
+  $effect(() => {
+    const withReview = tasks.filter((t) => progress.tasks[t.id]?.review).map((t) => t.id);
+    if (!seenReviews) {
+      seenReviews = Object.fromEntries(withReview.map((id) => [id, true as const]));
+      return;
+    }
+    for (const id of withReview) {
+      if (seenReviews[id]) continue;
+      seenReviews[id] = true;
+      if (!panels[id]) panels[id] = 'review';
+    }
+  });
+
   const LABEL: Record<string, string> = {
     pending: 'Pending',
     running: 'Running',
@@ -36,6 +60,9 @@
     {@const st = progress.tasks[t.id]?.status ?? 'pending'}
     {@const attempts = progress.tasks[t.id]?.attempts ?? 0}
     {@const ctl = run?.controls(t.id)}
+    {@const open = panels[t.id]}
+    {@const review = run && st !== 'running' ? progress.tasks[t.id]?.review : undefined}
+    {@const pid = (p: Panel) => `${taskAnchor(t.id)}-${p}`}
     <li class="task status-{st}" id={taskAnchor(t.id)} tabindex="-1">
       <header>
         {#if run}
@@ -57,58 +84,49 @@
         </span>
       </header>
       <div class="body">
-        <Markdown source={t.description} />
-        <div class="meta">
-          <span class="tid">{t.id}</span>
-          {#if t.dependsOn.length}
-            <span>
-              after
-              {#each t.dependsOn as d, j (d)}{j ? ', ' : ' '}<a href="#{taskAnchor(d)}">
-                  {titles.get(d) ?? d}
-                </a>{/each}
-            </span>
-          {/if}
-          {#if t.requirements.length}
-            <span class="reqs">
-              covers
-              {#each t.requirements as r (r)}
-                <a class="req-chip" href="#{reqAnchor(r)}">{r}</a>
-              {/each}
-            </span>
-          {/if}
-        </div>
-        {#if t.acceptance.length}
-          <details>
-            <summary>
-              {t.acceptance.length} acceptance check{t.acceptance.length > 1 ? 's' : ''}
-            </summary>
-            <ul>
-              {#each t.acceptance as a, k (k)}<li>{a}</li>{/each}
-            </ul>
-          </details>
-        {/if}
-        {#if progress.tasks[t.id]?.error && st === 'failed'}
-          <p class="error">{progress.tasks[t.id]?.error}</p>
-        {/if}
-        <div class="actions">
-          {#if run && ctl?.retry}
+        <div class="toggles" role="group" aria-label="{t.title} details">
+          <button
+            type="button"
+            class="toggle"
+            class:on={open === 'description'}
+            aria-expanded={open === 'description'}
+            aria-controls={pid('description')}
+            onclick={() => toggle(t.id, 'description')}
+          >
+            Description
+          </button>
+          {#if t.acceptance.length}
             <button
-              class="btn small"
               type="button"
-              disabled={run.busy}
-              onclick={() => run.onretry(t.id)}
+              class="toggle"
+              class:on={open === 'checks'}
+              aria-expanded={open === 'checks'}
+              aria-controls={pid('checks')}
+              onclick={() => toggle(t.id, 'checks')}
             >
-              Retry
+              Acceptance checks <span class="count">{t.acceptance.length}</span>
             </button>
           {/if}
-          {#if run && ctl?.skip}
+          <button
+            type="button"
+            class="toggle"
+            class:on={open === 'comment'}
+            aria-expanded={open === 'comment'}
+            aria-controls={pid('comment')}
+            onclick={() => toggle(t.id, 'comment')}
+          >
+            Comment
+          </button>
+          {#if review}
             <button
-              class="btn small"
               type="button"
-              disabled={run.busy}
-              onclick={() => run.onskip(t.id)}
+              class="toggle"
+              class:on={open === 'review'}
+              aria-expanded={open === 'review'}
+              aria-controls={pid('review')}
+              onclick={() => toggle(t.id, 'review')}
             >
-              Skip
+              Review
             </button>
           {/if}
           {#if run && attempts > 0}
@@ -116,17 +134,80 @@
               {st === 'running' ? 'Live transcript' : 'Transcript'}
             </button>
           {/if}
-          <CommentButton {slug} target={t.id} />
         </div>
-        {#if run && progress.tasks[t.id]?.review && st !== 'running'}
-          <ReviewCard
-            {slug}
-            taskId={t.id}
-            summary={progress.tasks[t.id]!.review!}
-            running={!run.selectable}
-            dependents={laterDependents(tasks, progress, t.id)}
-          />
+        {#if progress.tasks[t.id]?.error && st === 'failed'}
+          <p class="error">{progress.tasks[t.id]?.error}</p>
         {/if}
+        {#if run && (ctl?.retry || ctl?.skip)}
+          <div class="actions">
+            {#if ctl?.retry}
+              <button
+                class="btn small"
+                type="button"
+                disabled={run.busy}
+                onclick={() => run.onretry(t.id)}
+              >
+                Retry
+              </button>
+            {/if}
+            {#if ctl?.skip}
+              <button
+                class="btn small"
+                type="button"
+                disabled={run.busy}
+                onclick={() => run.onskip(t.id)}
+              >
+                Skip
+              </button>
+            {/if}
+          </div>
+        {/if}
+        {#if open === 'description'}
+          <div class="panel" id={pid('description')}>
+            <Markdown source={t.description} />
+            <div class="meta">
+              <span class="tid">{t.id}</span>
+              {#if t.dependsOn.length}
+                <span>
+                  after
+                  {#each t.dependsOn as d, j (d)}{j ? ', ' : ' '}<a href="#{taskAnchor(d)}">
+                      {titles.get(d) ?? d}
+                    </a>{/each}
+                </span>
+              {/if}
+              {#if t.requirements.length}
+                <span class="reqs">
+                  covers
+                  {#each t.requirements as r (r)}
+                    <a class="req-chip" href="#{reqAnchor(r)}">{r}</a>
+                  {/each}
+                </span>
+              {/if}
+            </div>
+          </div>
+        {:else if open === 'checks'}
+          <ul class="panel checks" id={pid('checks')}>
+            {#each t.acceptance as a, k (k)}<li>{a}</li>{/each}
+          </ul>
+        {:else if open === 'review' && review && run}
+          <div class="panel" id={pid('review')}>
+            <ReviewCard
+              {slug}
+              taskId={t.id}
+              summary={review}
+              running={!run.selectable}
+              dependents={laterDependents(tasks, progress, t.id)}
+            />
+          </div>
+        {/if}
+        <div id={pid('comment')} class:panel={open === 'comment'}>
+          <CommentButton
+            {slug}
+            target={t.id}
+            showTrigger={false}
+            bind:open={() => open === 'comment', (v) => (panels[t.id] = v ? 'comment' : undefined)}
+          />
+        </div>
       </div>
     </li>
   {/each}
@@ -213,13 +294,40 @@
     border-radius: 4px;
     background: color-mix(in srgb, var(--accent) 15%, transparent);
   }
-  summary {
-    cursor: pointer;
-    color: var(--muted);
-    font-size: 0.85rem;
+  .toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.4rem;
   }
-  details ul {
-    margin: 0.3rem 0 0;
+  .toggle {
+    border: var(--line) solid var(--border);
+    border-radius: 999px;
+    background: none;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .toggle:hover:not(.on) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .toggle.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 600;
+  }
+  .count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+  .panel {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .checks {
+    margin: 0;
     padding-left: 1.3rem;
   }
   .pick {
@@ -264,6 +372,9 @@
   .btn.small {
     padding: 0.2rem 0.75rem;
     font-size: 0.72rem;
+  }
+  .toggles .link {
+    margin-left: 0.3rem;
   }
   .link {
     border: 0;
