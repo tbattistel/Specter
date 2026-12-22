@@ -113,5 +113,7 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
     status: 'ready-for-review',
   });
   await expect(page.getByRole('link', { name: /Open the full plan/ })).toBeVisible();
-  await expect(page.getByRole('tabpanel')).toContainText('Replace the regular expression with the shared helper');
+  await expect(page.getByRole('tabpanel')).toContainText(
+    'Replace the regular expression with the shared helper',
+  );
 });
