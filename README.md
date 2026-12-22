@@ -154,7 +154,7 @@ Statuses go `draft` → `interviewing` → `ready-for-review` → `approved` →
 
 ## Running tasks with an agent
 
-Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
+Each task shows its heading, its status and one line of toggles (**Description**, **Acceptance checks**, **Comment**, and **Review** after a run); one panel opens at a time. Once a plan is approved, the plan page shows checkboxes on its tasks, an agent picker and a **Run** button. Each task runs in a fresh agent session over ACP, in dependency order; a failure pauses the run with **Retry** and **Skip**, and a drawer streams the transcript. Runs belong to the server, so closing the tab doesn't stop them. After each task, a [review card](docs/review-card.md) shows what changed, flags risky files and offers a one-task undo.
 
 Built-in agents (install the adapter or CLI yourself):
 
