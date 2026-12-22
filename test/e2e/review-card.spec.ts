@@ -1,4 +1,4 @@
-import { expect, taskItem, taskState, test } from './fixtures.js';
+import { expect, onTab, taskItem, taskState, test } from './fixtures.js';
 
 const SLUG = 'dark-mode';
 const TOKENS = 'Theme tokens';
@@ -21,7 +21,7 @@ test.beforeEach(async ({ agent }) => {
 });
 
 test('a finished task shows its review card, a diff and an undo', async ({ page, agent }) => {
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await taskItem(page, TOKENS).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Run 1 task' }).click();
@@ -52,7 +52,7 @@ test('a finished task shows its review card, a diff and an undo', async ({ page,
 
 test('the review card fits a 420 px wide browser', async ({ page, agent }) => {
   await page.setViewportSize({ width: 420, height: 900 });
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await taskItem(page, TOKENS).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Run 1 task' }).click();

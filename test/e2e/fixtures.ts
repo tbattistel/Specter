@@ -23,3 +23,10 @@ export const taskState = (page: Page, title: string) => taskItem(page, title).lo
 
 /** The question card on the plan or start page. */
 export const questionCard = (page: Page) => page.locator('section.qcard');
+
+/** A plan page URL opened on one tab (`?tab=` keeps the token). */
+export function onTab(url: string, tab: 'requirements' | 'design' | 'tasks'): string {
+  const u = new URL(url);
+  u.searchParams.set('tab', tab);
+  return u.toString();
+}

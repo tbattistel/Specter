@@ -4,6 +4,7 @@
   import type { QuestionsState } from '../../../src/store/questions.js';
   import type { PlanSnapshot } from '../../../src/watch/index.js';
   import Markdown from '../components/Markdown.svelte';
+  import PlanTabs from '../components/PlanTabs.svelte';
   import {
     getDraft,
     getPlan,
@@ -18,7 +19,9 @@
   import { copyText, guessType } from '../lib/format.js';
   import { live, onLive } from '../lib/live.svelte.js';
   import { href, linkClick } from '../lib/router.svelte.js';
+  import BugAnalysis from '../plan/BugAnalysis.svelte';
   import QuestionCard from '../plan/QuestionCard.svelte';
+  import Requirements from '../plan/Requirements.svelte';
   import TaskList from '../plan/TaskList.svelte';
 
   let { draftId }: { draftId: string } = $props();
@@ -57,10 +60,9 @@
   let submitError = $state('');
   let copied = $state(false);
 
-  // The plan the agent writes from this draft, shown in the tabs below the form.
+  // The plan the agent writes from this draft, shown in the Design and Tasks tabs.
   let slug = $state<string | undefined>();
   let detail = $state<PlanDetail | undefined>();
-  let tab = $state<'design' | 'tasks'>('design');
 
   const type = $derived(typeChosen ?? guessType(requirements));
   const listening = $derived(live.listening.drafts.includes(draftId));
@@ -179,12 +181,12 @@
     el?.focus({ preventScroll: true });
   }
 
-  /** Arrow keys move between tabs, as in any tab list. */
-  function tabKey(e: KeyboardEvent) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    tab = tab === 'design' ? 'tasks' : 'design';
-    document.getElementById(`tab-${tab}`)?.focus();
-  }
+  const isBug = $derived((plan?.type ?? type) === 'bugfix');
+  const tabs = $derived([
+    { id: 'requirements' as const, label: isBug ? 'Bug analysis' : 'Requirements' },
+    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design' },
+    { id: 'tasks' as const, label: 'Tasks', count: plan?.tasks.length },
+  ]);
 
   const StepGraph = import('../graph/StepGraph.svelte');
 </script>
@@ -195,153 +197,159 @@
 {:else if !draft}
   <p class="muted">Loading…</p>
 {:else}
-  <form class="req card" onsubmit={submit}>
-    <label class="row">
-      <span class="label">Title</span>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="title" bind:value={title} disabled={started} maxlength="200" autofocus />
-    </label>
-    <label class="row">
-      <span class="label">Requirements</span>
-      <textarea
-        bind:value={requirements}
-        disabled={started}
-        rows="7"
-        placeholder="Provide an issue key/link or write requirements yourself"></textarea>
-    </label>
-
-    <div class="footer">
-      <div class="opt">
-        <span class="opt-label" id="type-label">Type</span>
-        <div class="seg" role="radiogroup" aria-labelledby="type-label">
-          {#each [['feature', 'Feature'], ['bugfix', 'Bug']] as const as [value, label] (value)}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={type === value}
-              class:selected={type === value}
-              disabled={started}
-              data-tip={!typeChosen && requirements.trim() && type === value
-                ? 'Guessed from the requirements'
-                : undefined}
-              onclick={() => (typeChosen = value)}
-            >
-              {label}
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <div class="opt">
-        <span class="opt-label" id="involvement-label">Design Involvement</span>
-        <div class="seg" role="radiogroup" aria-labelledby="involvement-label">
-          {#each INVOLVEMENT_OPTIONS as o (o.value)}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={involvement === o.value}
-              aria-describedby="tip-{o.value}"
-              class:selected={involvement === o.value}
-              disabled={started}
-              data-tip={o.tip}
-              onclick={() => (involvement = o.value)}
-            >
-              {o.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <label class="opt" data-tip={LIMIT_TIP}>
-        <span class="opt-label">Max questions</span>
-        <input
-          class="limit"
-          type="number"
-          min="0"
-          max="20"
-          bind:value={maxQuestions}
-          disabled={started}
-          aria-describedby="tip-limit"
-        />
-      </label>
-
-      <button class="btn primary start" type="submit" disabled={submitting || started}>
-        {started ? 'Started' : submitting ? 'Starting…' : 'Start Plan'}
-      </button>
-    </div>
-    {#if submitError}<p class="error-box small">{submitError}</p>{/if}
-  </form>
-
-  {#if started && !slug}
-    <div class="status" role="status">
-      {#if listening || draft.status === 'consumed'}
-        <span class="spinner" aria-hidden="true"></span>
-        Your agent is reading the repo and writing the first draft…
-      {:else}
-        Saved. Run <code>/make-plan</code> in your agent to continue.
-        <button class="btn small-btn" onclick={copyCommand}>{copied ? 'Copied' : 'Copy'}</button>
-      {/if}
-    </div>
-  {:else if slug && plan}
-    <div class="status">
+  {#if slug && plan}
+    <!-- On every tab: where the plan stands and the way to its own page. -->
+    <div class="status top">
       {#if planListening}<span class="listening">Agent is listening</span>{/if}
       <a href={href(`/plans/${slug}`)} onclick={linkClick}>Open the full plan →</a>
     </div>
-    {#if detail}
-      <QuestionCard
-        {slug}
-        questions={detail.questions}
-        interview={plan.interview}
-        status={plan.status}
-        listening={planListening}
-      />
-    {/if}
   {/if}
+  <PlanTabs {tabs}>
+    {#snippet children(tab)}
+      {#if tab === 'requirements'}
+        <form class="req card" onsubmit={submit}>
+          <label class="row">
+            <span class="label">Title</span>
+            <!-- svelte-ignore a11y_autofocus -->
+            <input class="title" bind:value={title} disabled={started} maxlength="200" autofocus />
+          </label>
+          <label class="row">
+            <span class="label">Requirements</span>
+            <textarea
+              bind:value={requirements}
+              disabled={started}
+              rows="7"
+              placeholder="Provide an issue key/link or write requirements yourself"></textarea>
+          </label>
 
-  <div class="tabs" role="tablist" aria-label="Plan">
-    {#each [['design', 'Design'], ['tasks', 'Tasks']] as const as [value, label] (value)}
-      <button
-        id="tab-{value}"
-        role="tab"
-        aria-selected={tab === value}
-        aria-controls="panel-{value}"
-        tabindex={tab === value ? 0 : -1}
-        class:selected={tab === value}
-        onclick={() => (tab = value)}
-        onkeydown={tabKey}
-      >
-        {label}
-        {#if value === 'tasks' && plan?.tasks.length}<span class="count">
-            {plan.tasks.length}
-          </span>{/if}
-      </button>
-    {/each}
-  </div>
+          <div class="footer">
+            <div class="opt">
+              <span class="opt-label" id="type-label">Type</span>
+              <div class="seg" role="radiogroup" aria-labelledby="type-label">
+                {#each [['feature', 'Feature'], ['bugfix', 'Bug']] as const as [value, label] (value)}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={type === value}
+                    class:selected={type === value}
+                    disabled={started}
+                    data-tip={!typeChosen && requirements.trim() && type === value
+                      ? 'Guessed from the requirements'
+                      : undefined}
+                    onclick={() => (typeChosen = value)}
+                  >
+                    {label}
+                  </button>
+                {/each}
+              </div>
+            </div>
 
-  <div class="panel" id="panel-{tab}" role="tabpanel" aria-labelledby="tab-{tab}">
-    {#if tab === 'design'}
-      {#if design}
-        <Markdown source={design} />
+            <div class="opt">
+              <span class="opt-label" id="involvement-label">Design Involvement</span>
+              <div class="seg" role="radiogroup" aria-labelledby="involvement-label">
+                {#each INVOLVEMENT_OPTIONS as o (o.value)}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={involvement === o.value}
+                    aria-describedby="tip-{o.value}"
+                    class:selected={involvement === o.value}
+                    disabled={started}
+                    data-tip={o.tip}
+                    onclick={() => (involvement = o.value)}
+                  >
+                    {o.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <label class="opt" data-tip={LIMIT_TIP}>
+              <span class="opt-label">Max questions</span>
+              <input
+                class="limit"
+                type="number"
+                min="0"
+                max="20"
+                bind:value={maxQuestions}
+                disabled={started}
+                aria-describedby="tip-limit"
+              />
+            </label>
+
+            <button class="btn primary start" type="submit" disabled={submitting || started}>
+              {started ? 'Started' : submitting ? 'Starting…' : 'Start Plan'}
+            </button>
+          </div>
+          {#if submitError}<p class="error-box small">{submitError}</p>{/if}
+        </form>
+
+        {#if started && !slug}
+          <div class="status" role="status">
+            {#if listening || draft?.status === 'consumed'}
+              <span class="spinner" aria-hidden="true"></span>
+              Your agent is reading the repo and writing the first draft…
+            {:else}
+              Saved. Run <code>/make-plan</code> in your agent to continue.
+              <button class="btn small-btn" onclick={copyCommand}>
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            {/if}
+          </div>
+        {:else if slug && plan}
+          {#if detail}
+            <QuestionCard
+              {slug}
+              questions={detail.questions}
+              interview={plan.interview}
+              status={plan.status}
+              listening={planListening}
+            />
+          {/if}
+        {/if}
+        {#if slug && detail?.plan}
+          <section class="spec">
+            {#if plan?.type === 'bugfix' && detail.plan.bug}
+              <BugAnalysis {slug} bug={detail.plan.bug} tasks={plan.tasks} />
+            {:else if plan?.type !== 'bugfix'}
+              <Requirements
+                {slug}
+                requirements={detail.plan.requirements}
+                tasks={plan?.tasks ?? []}
+              />
+            {/if}
+          </section>
+        {/if}
+      {:else if tab === 'design'}
+        <div class="panel">
+          {#if design}
+            <Markdown source={design} />
+          {:else}
+            <p class="empty">
+              {started
+                ? 'The design appears here as your agent writes it.'
+                : 'The design appears here after you start the plan.'}
+            </p>
+          {/if}
+        </div>
       {:else}
-        <p class="empty">
-          {started
-            ? 'The design appears here as your agent writes it.'
-            : 'The design appears here after you start the plan.'}
-        </p>
+        <div class="panel">
+          {#if slug && plan?.tasks.length && detail}
+            {#await StepGraph then m}
+              <m.default tasks={plan.tasks} progress={detail.progress} onselect={jumpToTask} />
+            {/await}
+            <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} />
+          {:else}
+            <p class="empty">
+              {started
+                ? 'Tasks appear here as your agent writes them.'
+                : 'Tasks appear here after you start the plan.'}
+            </p>
+          {/if}
+        </div>
       {/if}
-    {:else if slug && plan?.tasks.length && detail}
-      {#await StepGraph then m}
-        <m.default tasks={plan.tasks} progress={detail.progress} onselect={jumpToTask} />
-      {/await}
-      <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} />
-    {:else}
-      <p class="empty">
-        {started
-          ? 'Tasks appear here as your agent writes them.'
-          : 'Tasks appear here after you start the plan.'}
-      </p>
-    {/if}
-  </div>
+    {/snippet}
+  </PlanTabs>
 
   <!-- Tooltip text for screen readers -->
   {#each INVOLVEMENT_OPTIONS as o (o.value)}<span id="tip-{o.value}" hidden>{o.tip}</span>{/each}
@@ -492,6 +500,9 @@
   .status a {
     margin-left: auto;
   }
+  .status.top {
+    margin: 0 0 0.75rem;
+  }
   .small-btn {
     padding: 0.2rem 0.7rem;
     font-size: 0.85rem;
@@ -526,45 +537,8 @@
     }
   }
 
-  .tabs {
-    display: flex;
-    gap: 0.35rem;
-    margin-top: 1.5rem;
-    padding-left: 0.75rem;
-  }
-  .tabs button {
-    position: relative;
-    border: var(--line) solid var(--border);
-    border-bottom: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
-    background: var(--surface-2);
-    padding: 0.4rem 1rem 0.35rem;
-    margin-bottom: calc(-1 * var(--line));
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .tabs button:hover {
-    color: var(--fg);
-  }
-  .tabs button.selected {
-    z-index: 1;
-    color: var(--fg);
-    background: var(--surface);
-    padding-bottom: calc(0.35rem + var(--line));
-    box-shadow: inset 0 3px 0 var(--accent);
-  }
-  .count {
-    margin-left: 0.35rem;
-    font-size: 0.7rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
-    background: var(--border);
-    color: var(--surface-2);
+  .spec {
+    margin-top: 1rem;
   }
   .panel {
     padding: 1rem 1.25rem;

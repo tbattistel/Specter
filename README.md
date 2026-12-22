@@ -94,7 +94,7 @@ The hook runs `specter inbox --all --hook` before each of your messages: it adds
    - **Type:** Feature or Bug.
    - **Design Involvement:** _Ask me everything_, _Big calls only_ (the default: scope, architecture, UX) or _You decide_.
    - **Max questions:** an upper bound, 0–20 (0 skips the interview).
-5. Click **Start Plan**. Claude reads the repo and writes a first draft of the requirements, design and tasks into `.plans/<slug>/`. The page's Design and Tasks tabs fill in as it writes; follow the link to the full plan page.
+5. Click **Start Plan**. Claude reads the repo and writes a first draft of the requirements, design and tasks into `.plans/<slug>/`. The Design and Tasks tabs on the left fill in as it writes; follow the link to the full plan page, which has the same Requirements, Design and Tasks tabs. The open tab is kept in the URL, so a reload or a shared link opens it again.
 6. **The interview:** a question card appears on the plan page with 2–4 suggested answers and a text box. Click an answer or type your own; Claude edits the plan (the changed sections flash) and asks the next question. **Skip** asks something else; **Finish early** ends the interview. You can answer in the Claude Code chat instead.
 7. When the interview ends the plan is **Ready for review**. Comment on any section, requirement or task with its **Comment** button (Claude gets the comment with your next message), or keep refining in chat.
 8. Tick the tasks to start and click **Run**, or keep refining the plan first. The plan's files in `.plans/<slug>/` are ordinary files to commit with your code.
