@@ -305,3 +305,42 @@ export function parseBugfix(md: string): ParsedBugfix {
 export function hasMermaid(md: string): boolean {
   return /^\s*(```|~~~)\s*mermaid\b/m.test(md);
 }
+
+/** The opening of design.md: the summary before the first `##`, then Risks and Assumptions. */
+export interface DesignOutline {
+  /** Prose before the first `##` heading, with any `#` title removed. */
+  summary: string;
+  /** Every `##` heading, in order. */
+  sections: { title: string; line: number; bullets: number; text: string }[];
+}
+
+export function parseDesignOutline(md: string): DesignOutline {
+  const summary: string[] = [];
+  const sections: DesignOutline['sections'] = [];
+  for (const { text, no } of proseLines(md)) {
+    const h2 = /^##\s+(.*?)\s*#*\s*$/.exec(text);
+    if (h2 && !text.startsWith('###')) {
+      sections.push({ title: h2[1]!, line: no, bullets: 0, text: '' });
+      continue;
+    }
+    const current = sections.at(-1);
+    if (!current) {
+      if (!/^#\s/.test(text)) summary.push(text);
+      continue;
+    }
+    if (/^[-*]\s+\S/.test(text)) current.bullets++;
+    current.text += `${text}\n`;
+  }
+  return { summary: summary.join('\n').trim(), sections };
+}
+
+/** Sentences in a short piece of prose: ends of `.`, `!` or `?` followed by a space or the end. */
+export function countSentences(prose: string): number {
+  const plain = prose
+    .replace(/`[^`]*`/g, 'x')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return 0;
+  const ends = plain.match(/[.!?](?=\s|$)/g)?.length ?? 0;
+  return Math.max(ends, 1);
+}
