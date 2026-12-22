@@ -206,7 +206,7 @@
       <textarea
         bind:value={requirements}
         disabled={started}
-        rows="3"
+        rows="7"
         placeholder="Provide an issue key/link or write requirements yourself"></textarea>
     </label>
 
@@ -354,11 +354,11 @@
     gap: 0.5rem;
     padding: 0.75rem 0.9rem;
   }
+  /* Labels sit above their boxes, so the boxes use the full width. */
   .row {
     display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    align-items: start;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
   }
   .label {
     font-family: var(--font-mono);
@@ -366,37 +366,40 @@
     font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    padding-top: 0.55rem;
   }
   input.title,
   textarea {
     width: 100%;
     padding: 0.4rem 0.65rem;
+    font-size: 0.92rem;
   }
   input.title {
     font-weight: 600;
   }
   textarea {
     resize: vertical;
-    min-height: 4.6rem;
+    min-height: 9.5rem;
+    line-height: 1.45;
   }
   input:disabled,
   textarea:disabled {
     opacity: 0.75;
   }
 
+  /* The options and Start Plan share one line, each option's label above its control. */
   .footer {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.25rem;
-    padding-left: 8.25rem;
+    align-items: flex-end;
+    gap: 0.5rem 1rem;
+    margin-top: 0.15rem;
     font-size: 0.8rem;
   }
   .opt {
     display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
   }
   .opt-label {
     color: var(--muted);
@@ -416,7 +419,7 @@
     white-space: nowrap;
     border: 0;
     background: none;
-    padding: 0.2rem 0.7rem;
+    padding: 0.15rem 0.6rem;
     border-radius: 999px;
     font-weight: 500;
     cursor: pointer;
@@ -603,18 +606,12 @@
   }
 
   @media (max-width: 640px) {
-    .row {
-      grid-template-columns: 1fr;
-      gap: 0.25rem;
-    }
-    .label {
-      padding-top: 0;
-    }
-    .footer {
-      padding-left: 0;
-    }
-    .opt {
+    .seg {
       flex-wrap: wrap;
+      border-radius: var(--radius);
+    }
+    .start {
+      margin-left: 0;
     }
   }
 </style>
