@@ -28,6 +28,18 @@
   function toggle(id: string, panel: Panel) {
     panels[id] = panels[id] === panel ? undefined : panel;
   }
+  /** Open every task's description; leaves the run selection alone. */
+  function expandAll() {
+    for (const t of tasks) panels[t.id] = 'description';
+  }
+  /** Close every open panel, whichever it is. */
+  function collapseAll() {
+    for (const id of Object.keys(panels)) panels[id] = undefined;
+  }
+  const anyOpen = $derived(tasks.some((t) => panels[t.id]));
+  const allExpanded = $derived(
+    tasks.length > 0 && tasks.every((t) => panels[t.id] === 'description'),
+  );
 
   // A review that arrives while the page is open (a task just finished) opens by itself,
   // unless another panel of that task is open. Reviews already there on load stay closed.
@@ -55,6 +67,16 @@
   };
 </script>
 
+{#if tasks.length > 1}
+  <div class="bulk">
+    <button class="link" type="button" onclick={expandAll} disabled={allExpanded}>
+      Expand all
+    </button>
+    <button class="link" type="button" onclick={collapseAll} disabled={!anyOpen}>
+      Collapse all
+    </button>
+  </div>
+{/if}
 <ol class="tasks">
   {#each tasks as t, i (t.id)}
     {@const st = progress.tasks[t.id]?.status ?? 'pending'}
@@ -214,6 +236,20 @@
 </ol>
 
 <style>
+  .bulk {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 0.75rem;
+  }
+  .bulk + .tasks {
+    margin-top: 0.4rem;
+  }
+  .link:disabled {
+    color: var(--muted);
+    cursor: default;
+    text-decoration: none;
+  }
   .tasks {
     list-style: none;
     margin: 1rem 0 0;

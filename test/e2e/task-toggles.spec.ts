@@ -47,3 +47,29 @@ test('each task opens one panel at a time from its line of toggles', async ({ pa
   await task.getByRole('button', { name: 'Cancel' }).click();
   await expect(comment).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('Expand all and Collapse all open and close every task', async ({ page, agent }) => {
+  await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'in-progress' });
+  await page.goto(await agent.url(SLUG));
+  await expect(page.getByText('3 of 3 selected')).toBeVisible();
+  const descriptions = page.locator('ol.tasks').getByRole('button', { name: 'Description' });
+  await expect(descriptions).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Expand all' }).click();
+  for (const d of await descriptions.all())
+    await expect(d).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Expand all' })).toBeDisabled();
+
+  // Collapse all also closes a panel that isn't the description.
+  await taskItem(page, TOKENS)
+    .getByRole('button', { name: /Acceptance checks/ })
+    .click();
+  await page.getByRole('button', { name: 'Collapse all' }).click();
+  await expect(taskItem(page, TOKENS)).not.toContainText(CHECK);
+  for (const d of await descriptions.all())
+    await expect(d).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Collapse all' })).toBeDisabled();
+
+  // The run selection is untouched.
+  await expect(page.getByText('3 of 3 selected')).toBeVisible();
+});
