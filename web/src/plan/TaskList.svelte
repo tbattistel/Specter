@@ -31,16 +31,17 @@
 
   // A review that arrives while the page is open (a task just finished) opens by itself,
   // unless another panel of that task is open. Reviews already there on load stay closed.
-  let seenReviews: Set<string> | undefined;
+  // Not reactive on purpose: it only remembers which reviews were already seen.
+  let seenReviews: Record<string, true> | undefined;
   $effect(() => {
     const withReview = tasks.filter((t) => progress.tasks[t.id]?.review).map((t) => t.id);
     if (!seenReviews) {
-      seenReviews = new Set(withReview);
+      seenReviews = Object.fromEntries(withReview.map((id) => [id, true as const]));
       return;
     }
     for (const id of withReview) {
-      if (seenReviews.has(id)) continue;
-      seenReviews.add(id);
+      if (seenReviews[id]) continue;
+      seenReviews[id] = true;
       if (!panels[id]) panels[id] = 'review';
     }
   });
