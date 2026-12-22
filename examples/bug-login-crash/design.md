@@ -1,10 +1,18 @@
 # Fix design
 
-## Root cause
+Signing in with a plus address such as `ana+work@example.com` crashes because the email validator builds a regular expression from the typed address. The fix uses the shared `isEmail()` helper instead, and catches any unexpected validator error so the form shows an inline message rather than a blank page.
 
-`validateEmail()` builds a `RegExp` from the raw input to check the domain, so a `+` in the local part becomes an invalid quantifier and the constructor throws.
+## Risks
 
-## Broken path
+- `isEmail()` may differ from today's check on other unusual addresses; the unchanged-behavior task checks the known cases.
+
+## Assumptions
+
+Nothing worth noting.
+
+## Find where the typed address becomes a regular expression
+
+`validateEmail()` builds a `RegExp` from the raw input to check the domain. A `+` in the local part becomes an invalid quantifier, so the constructor throws and nothing catches it.
 
 ```mermaid
 flowchart LR
@@ -13,6 +21,6 @@ flowchart LR
   R -->|"'+' in input"| X[SyntaxError → blank page]
 ```
 
-## Fix
+## Replace the regular expression with the shared helper
 
-Call the shared `isEmail()` helper instead of building a regex from the input, and catch unexpected validator errors so the form shows an inline error rather than a blank page.
+The login form should check addresses the same way the rest of the app does. Call the shared `isEmail()` helper instead of building a regex from the input, and wrap the call so an unexpected validator error shows an inline error rather than a blank page.

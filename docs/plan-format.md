@@ -87,7 +87,13 @@ All four sections are required, and each behavior section needs at least one ite
 
 ## design.md
 
-Free-form markdown. For features: architecture diagram first, then data flow, components, interfaces and error handling. For bugs: root cause, a diagram of the broken path, and the fix. Diagrams are ` ```mermaid ` blocks; a design without one gets a warning.
+Markdown, in this order:
+
+1. A `# Design` (or `# Fix design`) title, then a **summary** of 2 to 5 sentences with no heading: what changes and how.
+2. `## Risks` and `## Assumptions`, each with 1 to 3 bullets, or the line "Nothing worth noting".
+3. The detail. For features: an architecture diagram, then data flow, components, interfaces and error handling. For bugs: the root cause, a diagram of the broken path, and the fix. Each `##` heading says what will be done ("Fall back to the OS theme when settings can't be read"), and each section opens with a complete sentence that explains it.
+
+Diagrams are ` ```mermaid ` blocks. Each of these is a warning, never an error, so older plans still open: no diagram; no summary, or one outside 2 to 5 sentences; a missing `## Risks` or `## Assumptions`, one that isn't right after the summary, one with more than 3 bullets, or one with no bullets and no "Nothing worth noting".
 
 ## Notes
 

@@ -1,6 +1,6 @@
 import { Ajv, type ErrorObject } from 'ajv';
 import schema from '../../schema/plan.v1.schema.json' with { type: 'json' };
-import { hasMermaid } from './markdown.js';
+import { countSentences, hasMermaid, parseDesignOutline } from './markdown.js';
 import type { PlanIssue, PlanJson, PlanModel } from './types.js';
 
 export const TASK_ID_PATTERN = /^t-[a-z0-9-]+$/;
@@ -140,6 +140,8 @@ export function checkPlan(plan: PlanModel): PlanIssue[] {
       message: 'design has no ```mermaid diagram. Add at least one (architecture or broken path).',
     });
   }
+  if (plan.markdown.design !== undefined)
+    issues.push(...designOutlineWarnings(plan.markdown.design));
   if (json.type === 'feature') {
     const covered = new Set(json.tasks.flatMap((t) => t.requirements.map((r) => r.split('.')[0])));
     for (const r of plan.requirements) {
@@ -194,4 +196,50 @@ export function formatIssue(issue: PlanIssue): string {
   const task = issue.taskId ? ` [task ${issue.taskId}]` : '';
   const prefix = issue.severity === 'warning' ? 'warning: ' : '';
   return `${prefix}${where}${task}: ${issue.message}`;
+}
+
+const NOTHING_NOTED = /nothing worth noting/i;
+const OUTLINE_SECTIONS = ['Risks', 'Assumptions'] as const;
+
+/**
+ * design.md opens with a 2 to 5 sentence summary (no heading), then `## Risks` and
+ * `## Assumptions` with 1 to 3 bullets each, or "Nothing worth noting". Each miss is a
+ * warning, so older plans still open.
+ */
+export function designOutlineWarnings(design: string): PlanIssue[] {
+  const out: PlanIssue[] = [];
+  const warn = (message: string, field?: string) =>
+    out.push({ severity: 'warning', file: 'design.md', ...(field ? { field } : {}), message });
+  const { summary, sections } = parseDesignOutline(design);
+  const sentences = countSentences(summary);
+  if (!sentences) {
+    warn(
+      'no summary. Start design.md with 2 to 5 sentences that explain the plan, before any ## heading.',
+    );
+  } else if (sentences > 5) {
+    warn(`the summary has ${sentences} sentences. Keep it to 2 to 5; move detail into sections.`);
+  } else if (sentences < 2) {
+    warn('the summary has 1 sentence. Write 2 to 5 that explain the plan.');
+  }
+  OUTLINE_SECTIONS.forEach((name, i) => {
+    const field = `## ${name}`;
+    const index = sections.findIndex((s) => s.title.toLowerCase() === name.toLowerCase());
+    const section = sections[index];
+    if (!section) {
+      warn(
+        `missing section "## ${name}". Add it after the summary with 1 to 3 bullets, or "Nothing worth noting".`,
+        field,
+      );
+      return;
+    }
+    if (index !== i) {
+      warn(`"## ${name}" should come right after ${i ? '## Risks' : 'the summary'}.`, field);
+    }
+    if (section.bullets > 3) {
+      warn(`${section.bullets} bullets. Keep the 1 to 3 that matter most.`, field);
+    } else if (!section.bullets && !NOTHING_NOTED.test(section.text)) {
+      warn('no bullets. List 1 to 3, or write "Nothing worth noting".', field);
+    }
+  });
+  return out;
 }

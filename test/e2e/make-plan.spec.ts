@@ -39,7 +39,7 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   });
-  await expect(page.getByRole('tabpanel')).toContainText('Data flow');
+  await expect(page.getByRole('tabpanel')).toContainText('Save the choice and apply it');
   await page.getByRole('tab', { name: /Tasks/ }).click();
   await expect(taskItem(page, 'Settings toggle')).toBeVisible();
   await page.getByRole('link', { name: /Open the full plan/ }).click();
@@ -113,5 +113,7 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
     status: 'ready-for-review',
   });
   await expect(page.getByRole('link', { name: /Open the full plan/ })).toBeVisible();
-  await expect(page.getByRole('tabpanel')).toContainText('Root cause');
+  await expect(page.getByRole('tabpanel')).toContainText(
+    'Replace the regular expression with the shared helper',
+  );
 });

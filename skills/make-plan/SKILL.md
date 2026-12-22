@@ -70,7 +70,19 @@ When the interview ends (nothing important left, N answered, or Finished), set `
 
 - **Requirements (features):** one `## R<n>: <title>` per user story, with `**User story:** As a …, I want …, so that ….` and acceptance criteria as list items `- **R<n>.<m>** WHEN <event> THE SYSTEM SHALL <response>.` (EARS: `WHEN`, `WHILE`, `IF … THEN`, `WHERE`, or plain `THE SYSTEM SHALL`). Every criterion must be testable.
 - **Bug analysis (bugs):** in `bugfix.md`, the sections `## Current Behavior (Defect)` (`- **C1** WHEN … THEN the system …`), `## Expected Behavior (Correct)` (`- **E1** WHEN … THEN the system SHALL …`), `## Unchanged Behavior (Regression Prevention)` (`- **U1** WHEN … THEN the system SHALL CONTINUE TO …`) and `## Reproduction`.
-- **Design:** start with a ` ```mermaid ` diagram (architecture for features; the broken path for bugs), then data flow, components, interfaces and error handling (features) or root cause and the fix (bugs). Name real files.
+- **Design:** `design.md` opens, under its `# Design` (or `# Fix design`) title, with a summary of 2 to 5 sentences and no heading, like a very short pull request description: what changes and how. Then `## Risks` and `## Assumptions`, each with 1 to 3 bullets, or the line "Nothing worth noting". After those, a ` ```mermaid ` diagram (architecture for features; the broken path for bugs) and the detail. For features, cover data flow, components, interfaces and error handling; for bugs, the root cause and the fix. These are topics to cover, not headings to copy. Name real files. `specter validate` warns when the summary, Risks or Assumptions is missing or too long.
+- **Design writing:** every `##` heading says what will be done, starting with a verb. Every section opens with at least one complete sentence that explains it and gives context, before any list, diagram or code. Write for a person reading it cold, not as notes to yourself.
+
+  Instead of:
+
+  > **Existing browser tooltips**
+  > About 100 title= attributes end up on real elements, some through IconButton and Button. All of them move to the new style, in two ways:
+
+  Write:
+
+  > **Convert existing browser tooltips to the new style**
+  > There are currently about 100 elements that get simple browser tooltips. These are mostly on IconButton and Button elements. Here's how they'll be moved to the new style:
+
 - **Tasks** (in `plan.json`): IDs like `t-add-toggle`, kept stable once written (progress is keyed by ID). Each has `title`, `description`, `dependsOn`, `requirements` (the IDs it covers) and `acceptance` (checks that prove it's done). Every requirement should be covered by a task. Write acceptance checks with the test, lint and build commands the repo's rules name. Each task's run is told to follow the repo's rules too.
 - **Task size:** each task must fit in one fresh agent session of about 300k tokens of context: reading the plan and the relevant code, writing code and tests, and fixing failures. Split anything bigger.
 - **Bug plans:** the first task writes a failing regression test that reproduces the defect; the last task checks every `U` item still holds.

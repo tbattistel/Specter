@@ -291,7 +291,46 @@ describe('warnings', () => {
     expect(result.ok).toBe(true);
     expect(result.issues.map(formatIssue)).toEqual([
       'warning: design.md: design has no ```mermaid diagram. Add at least one (architecture or broken path).',
+      'warning: design.md: the summary has 1 sentence. Write 2 to 5 that explain the plan.',
+      'warning: design.md › ## Risks: missing section "## Risks". Add it after the summary with 1 to 3 bullets, or "Nothing worth noting".',
+      'warning: design.md › ## Assumptions: missing section "## Assumptions". Add it after the summary with 1 to 3 bullets, or "Nothing worth noting".',
       'warning: plan.json › tasks: no task covers requirement R2 ("Remember the choice").',
+    ]);
+  });
+
+  const designWarnings = async (design: string) => {
+    const dir = await fixture(FEATURE, noJsonChange, (d) =>
+      writeFile(path.join(d, 'design.md'), design),
+    );
+    const result = await loadPlan(dir);
+    expect(result.ok).toBe(true);
+    return result.issues
+      .filter((i) => i.file === 'design.md' && !i.message.includes('mermaid'))
+      .map(formatIssue);
+  };
+
+  it('accepts a summary, Risks and Assumptions, with "Nothing worth noting"', async () => {
+    expect(
+      await designWarnings(
+        '# Design\n\nOne. Two `a.b` three.\n\n## Risks\n\n- A risk.\n\n## Assumptions\n\nNothing worth noting.\n\n## Details\n\n- x\n- y\n- z\n- w\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it('warns about a missing summary, an overlong one and too many bullets', async () => {
+    expect(await designWarnings('# Design\n\n## Risks\n\n- a\n\n## Assumptions\n\n- b\n')).toEqual([
+      'warning: design.md: no summary. Start design.md with 2 to 5 sentences that explain the plan, before any ## heading.',
+    ]);
+    expect(
+      await designWarnings(
+        'A. B. C. D. E. F.\n\n## Assumptions\n\n## Risks\n\n- 1\n- 2\n- 3\n- 4\n```\n- not a bullet\n```\n',
+      ),
+    ).toEqual([
+      'warning: design.md: the summary has 6 sentences. Keep it to 2 to 5; move detail into sections.',
+      'warning: design.md › ## Risks: "## Risks" should come right after the summary.',
+      'warning: design.md › ## Risks: 4 bullets. Keep the 1 to 3 that matter most.',
+      'warning: design.md › ## Assumptions: "## Assumptions" should come right after ## Risks.',
+      'warning: design.md › ## Assumptions: no bullets. List 1 to 3, or write "Nothing worth noting".',
     ]);
   });
 });
