@@ -4,7 +4,7 @@ import path from 'node:path';
 /** The value of PATH in `env`, whatever its case (Windows spells it `Path`). */
 export function pathValue(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string {
   if (platform !== 'win32') return env.PATH ?? '';
-  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH' && env[k] !== undefined);
   return (key && env[key]) || '';
 }
 

@@ -75,6 +75,7 @@ describe('pathValue', () => {
     expect(pathValue({ Path: 'C:\\bin' }, 'win32')).toBe('C:\\bin');
     expect(pathValue({ PATH: '/usr/bin' }, 'win32')).toBe('/usr/bin');
     expect(pathValue({ Path: '/usr/bin' }, 'linux')).toBe('');
+    expect(pathValue({ PATH: undefined, Path: 'C:\\bin' }, 'win32')).toBe('C:\\bin');
   });
 });
 
