@@ -14,7 +14,7 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
   const waiting = agent.wait(draftId);
 
   await page.goto(url);
-  await expect(page.getByLabel('Requirements')).toHaveValue(REQUIREMENTS);
+  await expect(page.getByRole('textbox', { name: 'Requirements' })).toHaveValue(REQUIREMENTS);
   await page.getByLabel('Title', { exact: true }).fill('Dark mode');
   await page.getByLabel('Max questions').fill('3');
   await page.getByRole('button', { name: 'Start Plan' }).click();
@@ -96,7 +96,9 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
   const draftId = /\/start\/(d_[a-z0-9]+)/.exec(page.url())![1]!;
 
   await page.getByLabel('Title', { exact: true }).fill('Login crash');
-  await page.getByLabel('Requirements').fill('The app crashes when the password is empty');
+  await page
+    .getByRole('textbox', { name: 'Requirements' })
+    .fill('The app crashes when the password is empty');
   await page.getByRole('button', { name: 'Start Plan' }).click();
   await expect(page.getByRole('status')).toContainText('Run /make-plan in your agent');
   await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();

@@ -7,7 +7,7 @@ test('the start form uses the full width and fits one screen', async ({ page, ag
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(created.json.url);
   const title = page.getByLabel('Title', { exact: true });
-  const requirements = page.getByLabel('Requirements');
+  const requirements = page.getByRole('textbox', { name: 'Requirements' });
   await expect(requirements).toBeVisible();
 
   // No empty label column: the boxes start where the form's content starts.
