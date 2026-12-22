@@ -4,6 +4,7 @@
   import type { Progress } from '../../../src/store/progress.js';
   import type { QuestionsState } from '../../../src/store/questions.js';
   import Markdown from '../components/Markdown.svelte';
+  import PlanTabs from '../components/PlanTabs.svelte';
   import Section from '../components/Section.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import TypeBadge from '../components/TypeBadge.svelte';
@@ -50,12 +51,11 @@
   /** Sections that just changed on disk, highlighted briefly. */
   let flash = $state<Record<string, boolean>>({});
 
-  type SectionKey = 'overview' | 'requirements' | 'design' | 'tasks';
+  type SectionKey = 'requirements' | 'design' | 'tasks';
 
   /** What each section shows, to tell which ones a live update changed. */
   function sectionKeys(p: PlanSnapshot['plan']): Record<SectionKey, string> {
     return {
-      overview: `${p?.json.title}\n${p?.json.overview ?? ''}`,
       requirements:
         (p?.json.type === 'bugfix' ? p?.markdown.bugfix : p?.markdown.requirements) ?? '',
       design: p?.markdown.design ?? '',
@@ -285,11 +285,10 @@
         (run.status === 'cancelled' &&
           run.tasks.some((t) => t.status !== 'succeeded' && t.status !== 'skipped'))),
   );
-  const toc = $derived([
-    { id: 'overview', label: 'Overview' },
-    { id: 'requirements', label: isBug ? 'Bug analysis' : 'Requirements' },
-    { id: 'design', label: isBug ? 'Fix design' : 'Design' },
-    { id: 'tasks', label: 'Tasks' },
+  const tabs = $derived([
+    { id: 'requirements' as const, label: isBug ? 'Bug analysis' : 'Requirements' },
+    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design' },
+    { id: 'tasks' as const, label: 'Tasks', count: plan?.tasks.length },
   ]);
 
   function jumpToTask(id: string) {
@@ -332,123 +331,117 @@
   {/if}
 
   {#if plan && view}
-    <div class="layout">
-      <nav class="toc" aria-label="Sections">
-        {#each toc as item (item.id)}
-          <a href="#{item.id}">{item.label}</a>
-        {/each}
-      </nav>
-
-      <div class="content">
-        <header class="plan-head">
-          <div class="badges">
-            <TypeBadge type={plan.type} />
-            <StatusPill status={plan.status} />
-            {#if plan.interview.total > 0}
-              <span class="muted small">
-                {plan.status === 'interviewing'
-                  ? `Question ${Math.min(plan.interview.asked + 1, plan.interview.total)} of up to ${plan.interview.total}`
-                  : `${plan.interview.asked} question${plan.interview.asked === 1 ? '' : 's'} answered`}
-              </span>
-            {/if}
-            {#if listening}<span class="listening">Agent is listening</span>{/if}
-          </div>
-          <div class="title-row">
-            <h1>{plan.title}</h1>
-          </div>
-        </header>
-
-        <QuestionCard
-          {slug}
-          questions={detail.questions}
-          interview={plan.interview}
-          status={plan.status}
-          {listening}
-        />
-
-        <Section id="overview" title="Overview" {slug} target="plan" flash={flash.overview}>
-          {#if plan.overview}
-            <p class="overview">{plan.overview}</p>
-          {:else}
-            <p class="muted">No overview yet.</p>
-          {/if}
-        </Section>
-
-        <Section
-          id="requirements"
-          title={isBug ? 'Bug analysis' : 'Requirements'}
-          {slug}
-          target={isBug ? 'bug-analysis' : 'requirements'}
-          flash={flash.requirements}
-        >
-          {#if isBug && view.bug}
-            <BugAnalysis {slug} bug={view.bug} tasks={plan.tasks} />
-          {:else if isBug}
-            <p class="muted">No bug analysis yet.</p>
-          {:else}
-            <Requirements {slug} requirements={view.requirements} tasks={plan.tasks} />
-          {/if}
-        </Section>
-
-        <Section
-          id="design"
-          title={isBug ? 'Fix design' : 'Design'}
-          {slug}
-          target="design"
-          flash={flash.design}
-        >
-          {#if view.markdown.design?.trim()}
-            <Markdown source={view.markdown.design.replace(/^#\s+.*\n+/, '')} />
-          {:else}
-            <p class="muted">No design yet.</p>
-          {/if}
-        </Section>
-
-        <Section id="tasks" title="Tasks" {slug} target="tasks" flash={flash.tasks}>
-          {#if plan.tasks.length}
-            {#if canRun}
-              <RunControls
-                {agents}
-                bind:agent
-                count={selected.length}
-                total={plan.tasks.length}
-                running={runRunning}
-                {starting}
-                error={runError}
-                onrun={() => run_(selected)}
-                onrecheck={recheckAgents}
-                onselect={(w) =>
-                  (picked = w === 'none' ? [] : defaultSelection(plan.tasks, progress))}
-              />
-            {/if}
-            {#await StepGraph then m}
-              <m.default
-                tasks={plan.tasks}
-                progress={detail.progress}
-                onselect={jumpToTask}
-                selection={canRun
-                  ? { selected, enabled: !runRunning, ontoggle: toggle }
-                  : undefined}
-              />
-            {/await}
-            <TaskList {slug} tasks={plan.tasks} progress={detail.progress} {titles} run={runUi} />
-            {#if run && showQueue}
-              <QueueBar
-                {run}
-                {titles}
-                {busy}
-                error={actionError}
-                oncancel={() => act('cancel')}
-                onresume={() => act('resume')}
-                ontranscript={showTranscript}
-              />
-            {/if}
-          {:else}
-            <p class="muted">No tasks yet.</p>
-          {/if}
-        </Section>
+    <header class="plan-head">
+      <div class="badges">
+        <TypeBadge type={plan.type} />
+        <StatusPill status={plan.status} />
+        {#if plan.interview.total > 0}
+          <span class="muted small">
+            {plan.status === 'interviewing'
+              ? `Question ${Math.min(plan.interview.asked + 1, plan.interview.total)} of up to ${plan.interview.total}`
+              : `${plan.interview.asked} question${plan.interview.asked === 1 ? '' : 's'} answered`}
+          </span>
+        {/if}
+        {#if listening}<span class="listening">Agent is listening</span>{/if}
       </div>
-    </div>
+      <div class="title-row">
+        <h1>{plan.title}</h1>
+      </div>
+    </header>
+
+    <PlanTabs {tabs}>
+      {#snippet children(tab)}
+        {#if tab === 'requirements'}
+          <QuestionCard
+            {slug}
+            questions={detail!.questions}
+            interview={plan.interview}
+            status={plan.status}
+            {listening}
+          />
+          <Section
+            id="requirements"
+            title={isBug ? 'Bug analysis' : 'Requirements'}
+            {slug}
+            target={isBug ? 'bug-analysis' : 'requirements'}
+            flash={flash.requirements}
+          >
+            {#if isBug && view.bug}
+              <BugAnalysis {slug} bug={view.bug} tasks={plan.tasks} />
+            {:else if isBug}
+              <p class="muted">No bug analysis yet.</p>
+            {:else}
+              <Requirements {slug} requirements={view.requirements} tasks={plan.tasks} />
+            {/if}
+          </Section>
+        {:else if tab === 'design'}
+          <Section
+            id="design"
+            title={isBug ? 'Fix design' : 'Design'}
+            {slug}
+            target="design"
+            flash={flash.design}
+          >
+            {#if view.markdown.design?.trim()}
+              <Markdown source={view.markdown.design.replace(/^#\s+.*\n+/, '')} />
+            {:else}
+              <p class="muted">No design yet.</p>
+            {/if}
+          </Section>
+        {:else}
+          <Section id="tasks" title="Tasks" {slug} target="tasks" flash={flash.tasks}>
+            {#if plan.tasks.length}
+              {#if canRun}
+                <RunControls
+                  {agents}
+                  bind:agent
+                  count={selected.length}
+                  total={plan.tasks.length}
+                  running={runRunning}
+                  {starting}
+                  error={runError}
+                  onrun={() => run_(selected)}
+                  onrecheck={recheckAgents}
+                  onselect={(w) =>
+                    (picked = w === 'none' ? [] : defaultSelection(plan.tasks, progress))}
+                />
+              {/if}
+              {#await StepGraph then m}
+                <m.default
+                  tasks={plan.tasks}
+                  progress={detail!.progress}
+                  onselect={jumpToTask}
+                  selection={canRun
+                    ? { selected, enabled: !runRunning, ontoggle: toggle }
+                    : undefined}
+                />
+              {/await}
+              <TaskList
+                {slug}
+                tasks={plan.tasks}
+                progress={detail!.progress}
+                {titles}
+                run={runUi}
+              />
+            {:else}
+              <p class="muted">No tasks yet.</p>
+            {/if}
+          </Section>
+        {/if}
+      {/snippet}
+    </PlanTabs>
+
+    {#if run && showQueue}
+      <QueueBar
+        {run}
+        {titles}
+        {busy}
+        error={actionError}
+        oncancel={() => act('cancel')}
+        onresume={() => act('resume')}
+        ontranscript={showTranscript}
+      />
+    {/if}
   {/if}
 {/if}
 
@@ -476,38 +469,6 @@
     margin: 0 0 1rem;
     font-size: 0.9rem;
   }
-  .layout {
-    display: grid;
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: 1.75rem;
-    align-items: start;
-  }
-  .toc {
-    position: sticky;
-    top: 1rem;
-    display: grid;
-    gap: 0.15rem;
-    font-size: 0.9rem;
-  }
-  .toc a {
-    color: var(--muted);
-    padding: 0.3rem 0.6rem;
-    border-left: 3px solid var(--border);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-  .toc a:hover {
-    color: var(--fg);
-    border-left-color: var(--accent);
-    background: var(--surface);
-    text-decoration: none;
-  }
-  .content {
-    min-width: 0;
-  }
   .plan-head {
     display: grid;
     gap: 0.5rem;
@@ -530,10 +491,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-  }
-  .overview {
-    margin: 0;
-    font-size: 1.05rem;
   }
   .small {
     font-size: 0.85rem;
@@ -559,28 +516,6 @@
     padding-left: 1.2rem;
   }
 
-  @media (max-width: 1023px) {
-    .layout {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.75rem;
-    }
-    .toc {
-      top: 0;
-      z-index: 5;
-      display: flex;
-      gap: 0.25rem;
-      overflow-x: auto;
-      padding: 0.45rem 0;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-      scrollbar-width: none;
-    }
-    .toc a {
-      border-left: 0;
-      white-space: nowrap;
-      background: var(--surface);
-    }
-  }
   @media (max-width: 480px) {
     .title-row {
       flex-direction: column;

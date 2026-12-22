@@ -1,4 +1,4 @@
-import { expect, taskItem, test } from './fixtures.js';
+import { expect, onTab, taskItem, test } from './fixtures.js';
 
 const SLUG = 'dark-mode';
 const TOKENS = 'Theme tokens';
@@ -7,7 +7,7 @@ const CHECK = 'No hard-coded colours remain in components';
 
 test('each task opens one panel at a time from its line of toggles', async ({ page, agent }) => {
   await agent.writePlan(SLUG, 'feature-dark-mode');
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   const task = taskItem(page, TOKENS);
   const description = task.getByRole('button', { name: 'Description' });
   const checks = task.getByRole('button', { name: /Acceptance checks/ });
@@ -50,7 +50,7 @@ test('each task opens one panel at a time from its line of toggles', async ({ pa
 
 test('Expand all and Collapse all open and close every task', async ({ page, agent }) => {
   await agent.writePlan(SLUG, 'feature-dark-mode', { status: 'in-progress' });
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await expect(page.getByText('3 of 3 selected')).toBeVisible();
   const descriptions = page.locator('ol.tasks').getByRole('button', { name: 'Description' });
   await expect(descriptions).toHaveCount(3);
