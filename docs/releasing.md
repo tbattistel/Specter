@@ -38,7 +38,7 @@ Both scripts and `specter update` detect the OS and CPU, download the matching b
 
 `.github/workflows/release.yml`:
 
-1. **checks:** the whole CI workflow (lint, format, typecheck, build, unit and end-to-end tests on Linux, macOS and Windows).
+1. **checks:** the whole CI workflow (lint, format, typecheck, build, unit and end-to-end tests on Linux, macOS and Windows). Linux and Windows run Node 22 and 24; macOS runs Node 24 only, because GitHub's Mac runners are scarce.
 2. **build:** each binary on its own runner (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-latest`, `macos-15-intel`, `windows-latest`), plus an older build (`0.0.1-test`) to test upgrades from. Each binary is smoke tested and then runs the end-to-end tests.
 3. **assemble:** collects the binaries, adds both install scripts and writes `SHA256SUMS`.
 4. **install-test:** on each of the five runners, serves the release files locally and runs `scripts/test-install.sh` (or `scripts/test-install.ps1` on Windows): the one-line install with no Node on PATH, a bad checksum refused by the script and by `specter update`, and an upgrade from the older build by re-running the script and by `specter update`.
@@ -51,6 +51,8 @@ Running the workflow by hand (Actions > Release > Run workflow), or a pull reque
 1. Make sure `main` is green, and set `version` in `package.json` if it changes.
 2. Tag and push: `git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1`. The tag is the version the binaries report.
 3. Watch the Release workflow. Publishing is the last step, so a failure anywhere publishes nothing; fix it, delete the tag and push it again.
+
+If a job is cancelled with "The job was not acquired by Runner of type hosted", GitHub never found a runner for it and nothing is wrong with the code. Re-run the failed jobs (**Re-run failed jobs** on the run's page, or `gh run rerun <run-id> --failed`) instead of pushing the tag again.
 
 ## Code signing
 
