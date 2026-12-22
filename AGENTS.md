@@ -16,6 +16,16 @@ Don't keep TODO lists in Markdown files or in code comments. `.plans/specter-v1.
 
 The board's order is the suggested order of work. Other labels: `bug`, `needs-decision` (someone has to choose before work starts) and `on-hold` (don't start it).
 
+### How things reach Done
+
+- **A merged pull request closes its tasks.** Write `Closes #<task>` in the pull request's description, once for each issue it finishes. When it merges to `main`, GitHub closes each of those issues. This works the same for tasks (sub-issues) and epics.
+- **Closing the tasks doesn't close the epic.** Close the epic yourself once its last task is closed.
+- **The board follows closed issues.** The project's "Item closed" workflow moves a closed epic to **Done**, so nobody has to change its status by hand. If it ever stops, check that the workflow is on: in the project, open the ⋯ menu, then **Workflows**. Tasks aren't on the board, so for them closing the issue is all there is.
+
+### Cloud sessions and the board
+
+Claude Code sessions in the cloud can read and change issues, sub-issues, labels, milestones and comments, but they can't read or change the project board. GitHub's projects API isn't reachable from them, so the board commands below fail there. In a cloud session, skip the board steps: don't set an epic to **In Progress**, and rely on the "Item closed" workflow for **Done**. Say in your comment on the task that the board wasn't updated. A session on your own machine, with the GitHub CLI signed in with the `project` permission, can run the board commands.
+
 ## Working on a task
 
 1. Read the task, its comments and its parent epic. Check that nothing under **Blocked by** is still open.
