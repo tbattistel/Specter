@@ -196,7 +196,8 @@ npm run dev            # UI with hot reload; run `npm run dev:server` alongside 
 npm run build:binary   # standalone binary for this machine in dist/binary/
 ```
 
-- The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), the v2 list is [`.plans/specter-v2.md`](.plans/specter-v2.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
+- The task list is the [Specter project on GitHub](https://github.com/users/tbattistel/projects/2). [`AGENTS.md`](AGENTS.md) says how to pick up, write and finish a task.
+- The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
 - All ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function; skills call the installed `specter`, not `npx`.
 
 | Layer           | Choice                                                                     |
@@ -210,4 +211,4 @@ npm run build:binary   # standalone binary for this machine in dist/binary/
 
 ## Status
 
-All eleven v1 tasks are built. Not tried by hand yet: `/make-plan` inside a live agent session, and task runs with real Codex, Cursor and Claude Code agents. [`docs/smoke-test.md`](docs/smoke-test.md) lists what has and hasn't been tested on each OS. No release has been published yet.
+All eleven v1 tasks are built. `/make-plan` has been tried live from an IDE's agent thread on macOS; task runs with real agents haven't been completed yet. What's next is in the [Specter project on GitHub](https://github.com/users/tbattistel/projects/2). [`docs/smoke-test.md`](docs/smoke-test.md) lists what has and hasn't been tested on each OS. No release has been published yet.
