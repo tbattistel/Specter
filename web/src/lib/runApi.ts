@@ -9,6 +9,14 @@ export interface AgentInfo {
   name: string;
   label?: string;
   builtIn: boolean;
+  /** The command the agent starts with. */
+  command: string;
+  /** Whether that command was found on the server's PATH just now. */
+  installed: boolean;
+  /** A command that installs the agent. */
+  installCommand?: string;
+  /** How to install it when there's no single command. */
+  installHelp?: string;
 }
 
 /** One live transcript line, as the `transcript` SSE event sends it. */

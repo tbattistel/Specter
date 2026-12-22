@@ -186,6 +186,19 @@ describe('run queue rules', () => {
     await expect(
       runner.startRun('feature-dark-mode', { taskIds: [T1], agent: 'nope' }),
     ).rejects.toThrow(/unknown agent/);
+    // A built-in agent whose command isn't on the PATH is refused with how to install it.
+    const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+    const savedPath = process.env[pathKey];
+    process.env[pathKey] = '';
+    try {
+      await expect(
+        runner.startRun('feature-dark-mode', { taskIds: [T1], agent: 'claude' }),
+      ).rejects.toThrow(
+        /"claude-agent-acp" isn't installed.*npm i -g @agentclientprotocol\/claude-agent-acp/,
+      );
+    } finally {
+      process.env[pathKey] = savedPath;
+    }
     await runner.startRun('feature-dark-mode', { taskIds: [T1, T2] });
     await runner.idle();
     // T3's dependencies are done now.
@@ -250,9 +263,16 @@ describe('run endpoints', async () => {
 
   it('lists agents for the picker', async () => {
     const res = await call('/api/agents');
-    const body = (await res.json()) as { agents: { name: string }[]; defaultAgent: string };
+    const body = (await res.json()) as {
+      agents: { name: string; installed: boolean; installCommand?: string }[];
+      defaultAgent: string;
+    };
     expect(body.agents.map((a) => a.name)).toEqual(['codex', 'cursor', 'claude', 'mock']);
     expect(body.defaultAgent).toBe('mock');
+    expect(body.agents.find((a) => a.name === 'mock')?.installed).toBe(true);
+    expect(body.agents.find((a) => a.name === 'claude')?.installCommand).toBe(
+      'npm i -g @agentclientprotocol/claude-agent-acp',
+    );
   });
 
   it('runs tasks with no browser connected, streams events, and exposes retry and skip', async () => {

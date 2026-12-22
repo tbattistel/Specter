@@ -10,7 +10,9 @@ Specter runs approved tasks with coding agents over the [Agent Client Protocol](
 | `cursor` | `agent acp`        | Cursor CLI's ACP mode. If your install names the binary `cursor-agent`, override `command`.                                                                    |
 | `claude` | `claude-agent-acp` | The Claude Code adapter: `npm i -g @agentclientprotocol/claude-agent-acp`. It uses Claude Code's login (or `ANTHROPIC_API_KEY`) and your `~/.claude` settings. |
 
-With no `defaultAgent` set, the first one, `codex`, is the default.
+With no `defaultAgent` set, the default is the first agent whose command is installed, or `codex` if none is.
+
+**Installed or not.** Specter looks for each agent's command on its PATH (with `PATHEXT` on Windows) every time the page asks, so an agent installed while Specter runs shows up after **Check again**, without a restart, as long as it lands in a folder that was already on the PATH when Specter started. The picker marks missing agents "(not installed)", disables Run for them and shows the install command with a Copy button. Starting a run with a missing agent is refused with the command to install it, and a task run whose command has gone missing fails with the same message instead of `ENOENT`.
 
 ## Config
 
@@ -27,6 +29,7 @@ Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins
     "my-agent": {
       "command": "my-agent",
       "args": ["--acp"],
+      "installCommand": "npm i -g my-agent",
       "env": { "MY_AGENT_MODEL": "fast" },
       "permissions": { "allow": ["read", "edit", "search", "execute"], "default": "reject" }
     }
@@ -35,6 +38,8 @@ Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins
 ```
 
 **Permissions** answer the agent's `session/request_permission` calls, since nobody is watching a run: `"allow"` (default), `"reject"`, or `{ "allow": [kinds], "reject": [kinds], "default": "allow" | "reject" }` with ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). One-time options are preferred over "always" ones.
+
+**installCommand** (a command, shown with a Copy button) or **installHelp** (a sentence) on an agent tells people how to install it when its command is missing.
 
 **repoRules** (default `true`) lists the repo's agent rule files in every task prompt; see below.
 

@@ -109,6 +109,21 @@
     }
   }
 
+  /** Look for the agents' commands again, e.g. after installing one. */
+  async function recheckAgents() {
+    try {
+      const a = await getAgents();
+      agents = a.agents;
+      const current = a.agents.find((x) => x.name === agent);
+      // Move off an agent that still isn't installed only if the default now is.
+      if (!current?.installed && a.agents.find((x) => x.name === a.defaultAgent)?.installed)
+        agent = a.defaultAgent;
+      runError = '';
+    } catch (e) {
+      runError = (e as Error).message;
+    }
+  }
+
   async function load() {
     try {
       detail = await getPlan(slug);
@@ -427,6 +442,7 @@
                 {starting}
                 error={runError}
                 onrun={() => run_(selected)}
+                onrecheck={recheckAgents}
                 onselect={(w) =>
                   (picked = w === 'none' ? [] : defaultSelection(plan.tasks, progress))}
               />

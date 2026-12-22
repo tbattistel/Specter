@@ -7,3 +7,4 @@ export * from './prompt.js';
 export { runAgentTask } from './client.js';
 export type { RunTaskOptions, RunTaskResult, TranscriptEntry } from './client.js';
 export * from './run.js';
+export { findCommand, pathValue } from './which.js';

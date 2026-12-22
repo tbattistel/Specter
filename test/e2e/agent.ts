@@ -2,7 +2,7 @@
 // edits plan files the way a coding agent following the make-plan skill would.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -183,6 +183,27 @@ export class FakeAgent {
       defaultAgent: 'mock',
       agents: { mock: { command: process.execPath, args: [MOCK_AGENT], env } },
     });
+  }
+
+  /**
+   * Configure only an agent whose command doesn't exist yet. Returns a function that
+   * "installs" it: writes a runnable file at that path, as an npm install would.
+   */
+  async useMissingAgent(): Promise<() => Promise<void>> {
+    const command = path.join(this.root, 'bin', 'fake-acp');
+    await this.writeJson(path.join(this.root, '.plans', 'specter.config.json'), {
+      defaultAgent: 'fake',
+      agents: {
+        fake: { label: 'Fake agent', command, installCommand: 'npm i -g fake-acp' },
+      },
+    });
+    return async () => {
+      const isWindows = process.platform === 'win32';
+      const file = isWindows ? `${command}.cmd` : command;
+      await mkdir(path.dirname(file), { recursive: true });
+      await this.writeText(file, isWindows ? '@echo off\r\n' : '#!/bin/sh\n');
+      if (!isWindows) await chmod(file, 0o755);
+    };
   }
 
   setScript(script: Record<string, unknown>) {

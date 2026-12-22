@@ -101,3 +101,24 @@ test('restarting the server mid-run reports the task failed; Resume finishes it'
   await queue.getByRole('button', { name: 'Resume' }).click();
   await expect(taskState(page, TOKENS)).toHaveText(/Done/);
 });
+
+test('an agent that is not installed can be installed without restarting', async ({
+  page,
+  agent,
+}) => {
+  const install = await agent.useMissingAgent();
+  await page.goto(await agent.url(SLUG));
+  await expect(page.getByRole('combobox')).toHaveValue('fake');
+  await expect(page.getByRole('option', { name: 'Fake agent (not installed)' })).toBeAttached();
+  const missing = page.getByRole('status').filter({ hasText: "isn't installed" });
+  await expect(missing).toContainText("Fake agent isn't installed.");
+  await expect(missing.locator('code', { hasText: 'npm i -g fake-acp' })).toBeVisible();
+  await expect(missing.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run \d+ tasks?$/ })).toBeDisabled();
+
+  await install();
+  await missing.getByRole('button', { name: 'Check again' }).click();
+  await expect(missing).toBeHidden();
+  await expect(page.getByRole('option', { name: 'Fake agent', exact: true })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Run 3 tasks' })).toBeEnabled();
+});

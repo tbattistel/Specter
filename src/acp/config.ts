@@ -4,6 +4,7 @@ import { readJson } from '../store/fsutil.js';
 import { plansDir } from '../store/paths.js';
 import { mergeReviewRisk, type ReviewRiskConfig } from '../review/risk.js';
 import type { PermissionPolicy } from './permissions.js';
+import { findCommand } from './which.js';
 
 /** How to start one ACP agent over stdio. */
 export interface AgentSpec {
@@ -15,6 +16,10 @@ export interface AgentSpec {
   permissions?: PermissionPolicy;
   /** Shown in the agent picker. */
   label?: string;
+  /** A command that installs this agent, shown with a Copy button when it's missing. */
+  installCommand?: string;
+  /** How to install this agent, when there's no single command for it. */
+  installHelp?: string;
 }
 
 /** The shape of `~/.specter/config.json` and `.plans/specter.config.json`. */
@@ -48,9 +53,25 @@ export interface ResolvedAgent extends AgentSpec {
  * adapter (`@agentclientprotocol/claude-agent-acp`), which uses Claude Code's own login.
  */
 export const BUILT_IN_AGENTS: Readonly<Record<string, AgentSpec>> = {
-  codex: { label: 'Codex', command: 'codex-acp', args: [] },
-  cursor: { label: 'Cursor', command: 'agent', args: ['acp'] },
-  claude: { label: 'Claude Code', command: 'claude-agent-acp', args: [] },
+  codex: {
+    label: 'Codex',
+    command: 'codex-acp',
+    args: [],
+    installCommand: 'npm i -g @agentclientprotocol/codex-acp',
+  },
+  cursor: {
+    label: 'Cursor',
+    command: 'agent',
+    args: ['acp'],
+    installHelp:
+      'Install the Cursor CLI, which adds the `agent` command. If your install names it `cursor-agent`, set "command": "cursor-agent" for this agent in specter.config.json.',
+  },
+  claude: {
+    label: 'Claude Code',
+    command: 'claude-agent-acp',
+    args: [],
+    installCommand: 'npm i -g @agentclientprotocol/claude-agent-acp',
+  },
 };
 
 export const DEFAULT_PERMISSIONS: PermissionPolicy = 'allow';
@@ -127,4 +148,30 @@ export function resolveAgent(config: SpecterConfig, name?: string): ResolvedAgen
     permissions: spec.permissions ?? config.permissions ?? DEFAULT_PERMISSIONS,
     builtIn: pick in BUILT_IN_AGENTS,
   };
+}
+
+/**
+ * Whether the agent's command can be found right now, looked up the way the agent process
+ * is started (its own env over the current one, from `cwd`). Checked on every call, so an
+ * agent installed while Specter runs shows up without a restart.
+ */
+export function agentInstalled(agent: ResolvedAgent, cwd: string): boolean {
+  return findCommand(agent.command, { env: { ...process.env, ...agent.env }, cwd }) !== undefined;
+}
+
+/** What to tell someone whose agent's command isn't installed. */
+export function missingAgentMessage(agent: ResolvedAgent): string {
+  const how = agent.installCommand
+    ? ` Install it with: ${agent.installCommand}`
+    : agent.installHelp
+      ? ` ${agent.installHelp}`
+      : ` Install it, or set "command" for agent "${agent.name}" in specter.config.json.`;
+  return `${agent.label ?? agent.name} can't start: the command "${agent.command}" isn't installed or isn't on the PATH.${how}`;
+}
+
+/** The agent picked when none is chosen: the configured default, else the first installed one. */
+export function defaultAgentName(config: SpecterConfig, cwd: string): string | undefined {
+  if (config.defaultAgent !== undefined) return config.defaultAgent;
+  const agents = listAgents(config);
+  return (agents.find((a) => agentInstalled(a, cwd)) ?? agents[0])?.name;
 }

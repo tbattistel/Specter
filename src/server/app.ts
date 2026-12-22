@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { listAgents, loadConfig } from '../acp/index.js';
+import { agentInstalled, defaultAgentName, listAgents, loadConfig } from '../acp/index.js';
 import { TASK_ID_PATTERN } from '../plan/validate.js';
 import { RunError, Runner, type ExecuteTask } from '../runner/index.js';
 import { getTaskReview, taskFileDiff } from '../runner/review.js';
@@ -260,8 +260,16 @@ export function createApp(opts: AppOptions): ServerApp {
   // ---- agents, runs and transcripts
   app.get('/api/agents', async (c) => {
     const config = await loadConfig(root, { home: opts.home });
-    const agents = listAgents(config).map(({ name, label, builtIn }) => ({ name, label, builtIn }));
-    return c.json({ agents, defaultAgent: config.defaultAgent ?? agents[0]?.name });
+    const agents = listAgents(config).map((a) => ({
+      name: a.name,
+      label: a.label,
+      builtIn: a.builtIn,
+      command: a.command,
+      installed: agentInstalled(a, root),
+      installCommand: a.installCommand,
+      installHelp: a.installHelp,
+    }));
+    return c.json({ agents, defaultAgent: defaultAgentName(config, root) });
   });
 
   app.get('/api/plans/:slug/runs', async (c) => {
