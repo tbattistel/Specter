@@ -7,7 +7,8 @@
     label = 'Plan',
     children,
   }: {
-    tabs: { id: PlanTab; label: string; count?: number }[];
+    /** `waiting`: the tab isn't relevant yet; it opens on "Waiting for requirements". */
+    tabs: { id: PlanTab; label: string; count?: number; waiting?: boolean }[];
     label?: string;
     /** The selected tab's content. */
     children: Snippet<[PlanTab]>;
@@ -90,6 +91,9 @@
         aria-controls="panel-{t.id}"
         tabindex={selected === t.id ? 0 : -1}
         class:selected={selected === t.id}
+        class:waiting={t.waiting}
+        title={t.waiting ? 'Waiting for requirements' : undefined}
+        aria-describedby={t.waiting ? 'tab-waiting' : undefined}
         onclick={() => select(t.id)}
         onkeydown={keydown}
       >
@@ -98,8 +102,13 @@
       </button>
     {/each}
   </div>
+  <span id="tab-waiting" hidden>Waiting for requirements</span>
   <div class="panel" role="tabpanel" id="panel-{selected}" aria-labelledby="tab-{selected}">
-    {@render children(selected)}
+    {#if tabs.find((t) => t.id === selected)?.waiting}
+      <p class="waiting-box" role="status">Waiting for requirements</p>
+    {:else}
+      {@render children(selected)}
+    {/if}
   </div>
 </div>
 
@@ -139,6 +148,36 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     white-space: nowrap;
+  }
+  /* Lit or waiting shows in the shape of the dot, not only in colour. */
+  /* The dot is decoration: an empty alternative keeps it out of the tab's name. */
+  [role='tab']::before {
+    content: '●';
+    content: '●' / '';
+    font-size: 0.6rem;
+    line-height: 1;
+  }
+  [role='tab'].waiting::before {
+    content: '○';
+    content: '○' / '';
+  }
+  [role='tab'].waiting:not(.selected) {
+    opacity: 0.6;
+    border-style: dashed;
+  }
+  .waiting-box {
+    margin: 0;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    background: var(--screen);
+    color: var(--screen-ink);
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
   [role='tab']:hover:not(.selected) {
     color: var(--fg);

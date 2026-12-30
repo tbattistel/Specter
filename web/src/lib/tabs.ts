@@ -36,3 +36,8 @@ export function searchWithoutTab(search: string): string {
   const q = params.toString();
   return q ? `?${q}` : '';
 }
+
+/** Design and Tasks light up once the interview is over (any status after `interviewing`). */
+export function interviewOver(status: string | undefined): boolean {
+  return !!status && status !== 'draft' && status !== 'interviewing';
+}

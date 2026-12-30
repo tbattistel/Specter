@@ -5,6 +5,7 @@
   import type { PlanSnapshot } from '../../../src/watch/index.js';
   import Markdown from '../components/Markdown.svelte';
   import PlanTabs from '../components/PlanTabs.svelte';
+  import { interviewOver } from '../lib/tabs.js';
   import {
     getDraft,
     getPlan,
@@ -182,10 +183,17 @@
   }
 
   const isBug = $derived((plan?.type ?? type) === 'bugfix');
+  // Design and Tasks wait until the interview is over, even if the agent has written them.
+  const waiting = $derived(!interviewOver(plan?.status));
   const tabs = $derived([
     { id: 'requirements' as const, label: isBug ? 'Bug analysis' : 'Requirements' },
-    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design' },
-    { id: 'tasks' as const, label: 'Tasks', count: plan?.tasks.length },
+    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design', waiting },
+    {
+      id: 'tasks' as const,
+      label: 'Tasks',
+      count: waiting ? undefined : plan?.tasks.length,
+      waiting,
+    },
   ]);
 
   const StepGraph = import('../graph/StepGraph.svelte');

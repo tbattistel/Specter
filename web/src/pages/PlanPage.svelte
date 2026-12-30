@@ -5,6 +5,7 @@
   import type { QuestionsState } from '../../../src/store/questions.js';
   import Markdown from '../components/Markdown.svelte';
   import PlanTabs from '../components/PlanTabs.svelte';
+  import { interviewOver } from '../lib/tabs.js';
   import Section from '../components/Section.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import TypeBadge from '../components/TypeBadge.svelte';
@@ -285,10 +286,17 @@
         (run.status === 'cancelled' &&
           run.tasks.some((t) => t.status !== 'succeeded' && t.status !== 'skipped'))),
   );
+  // Design and Tasks wait until the interview is over, even if the agent has written them.
+  const waiting = $derived(!interviewOver(plan?.status));
   const tabs = $derived([
     { id: 'requirements' as const, label: isBug ? 'Bug analysis' : 'Requirements' },
-    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design' },
-    { id: 'tasks' as const, label: 'Tasks', count: plan?.tasks.length },
+    { id: 'design' as const, label: isBug ? 'Fix design' : 'Design', waiting },
+    {
+      id: 'tasks' as const,
+      label: 'Tasks',
+      count: waiting ? undefined : plan?.tasks.length,
+      waiting,
+    },
   ]);
 
   function jumpToTask(id: string) {
