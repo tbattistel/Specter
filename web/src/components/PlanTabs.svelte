@@ -78,6 +78,9 @@
     await tick();
     const el = document.getElementById(id);
     if (!el) return false;
+    // An acceptance criterion sits in a closed <details>: open it so the target shows.
+    for (let p = el.parentElement; p; p = p.parentElement)
+      if (p instanceof HTMLDetailsElement) p.open = true;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     el.focus({ preventScroll: true });
     return true;
