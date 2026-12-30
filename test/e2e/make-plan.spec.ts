@@ -14,7 +14,7 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
   const waiting = agent.wait(draftId);
 
   await page.goto(url);
-  await expect(page.getByLabel('Requirements')).toHaveValue(REQUIREMENTS);
+  await expect(page.getByRole('textbox', { name: 'Requirements' })).toHaveValue(REQUIREMENTS);
   await page.getByLabel('Title', { exact: true }).fill('Dark mode');
   await page.getByLabel('Max questions').fill('3');
   await page.getByRole('button', { name: 'Start Plan' }).click();
@@ -39,6 +39,8 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   });
+  await page.getByRole('tab', { name: 'Design' }).click();
+  await expect(page).toHaveURL(/[?&]tab=design/);
   await expect(page.getByRole('tabpanel')).toContainText('Save the choice and apply it');
   await page.getByRole('tab', { name: /Tasks/ }).click();
   await expect(taskItem(page, 'Settings toggle')).toBeVisible();
@@ -62,6 +64,8 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     expect(result.json).toMatchObject({ status: 'answered', answer });
     await expect(page.getByText('Thinking about your answer…')).toBeVisible();
 
+    // Watch the design change live on its own tab, then go back to the questions.
+    await page.getByRole('tab', { name: 'Design' }).click();
     await agent.appendToDesign(SLUG, `## Decision ${i + 1}\n\n${answer}.`);
     const last = i === answers.length - 1;
     await agent.editPlan(SLUG, (p) => ({
@@ -72,12 +76,14 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     const design = page.locator('#design');
     await expect(design).toContainText(`Decision ${i + 1}`);
     await expect(design).toHaveClass(/flash/);
+    await page.getByRole('tab', { name: 'Requirements' }).click();
   }
 
   await expect(page.getByText('3 questions answered')).toBeVisible();
   await expect(page.getByText('Earlier questions (3)')).toBeVisible();
   // With the interview over, tasks can run straight away: there is no Approve button.
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /Tasks/ }).click();
   await expect(page.getByRole('button', { name: /^Run \d+ tasks?$/ })).toBeVisible();
   expect((await agent.readPlan(SLUG)).status).toBe('ready-for-review');
 });
@@ -90,7 +96,9 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
   const draftId = /\/start\/(d_[a-z0-9]+)/.exec(page.url())![1]!;
 
   await page.getByLabel('Title', { exact: true }).fill('Login crash');
-  await page.getByLabel('Requirements').fill('The app crashes when the password is empty');
+  await page
+    .getByRole('textbox', { name: 'Requirements' })
+    .fill('The app crashes when the password is empty');
   await page.getByRole('button', { name: 'Start Plan' }).click();
   await expect(page.getByRole('status')).toContainText('Run /make-plan in your agent');
   await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
@@ -114,6 +122,7 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
     status: 'ready-for-review',
   });
   await expect(page.getByRole('link', { name: /Open the full plan/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Fix design' }).click();
   await expect(page.getByRole('tabpanel')).toContainText(
     'Replace the regular expression with the shared helper',
   );

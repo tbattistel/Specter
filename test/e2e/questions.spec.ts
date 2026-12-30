@@ -65,14 +65,14 @@ test('a comment typed while no agent is waiting reaches `specter inbox` once', a
   agent,
 }) => {
   await page.goto(await agent.url(SLUG));
-  const overview = page.locator('#overview');
-  await overview
+  const section = page.locator('#requirements');
+  await section
     .getByRole('button', { name: /Comment/ })
     .first()
     .click();
-  await overview.getByRole('textbox').fill('Mention the high-contrast mode too');
-  await overview.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(overview.getByRole('status')).toHaveText(
+  await section.getByRole('textbox').fill('Mention the high-contrast mode too');
+  await section.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(section.getByRole('status')).toHaveText(
     'Saved — your agent will see this next time you message it',
   );
 

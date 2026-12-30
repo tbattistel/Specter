@@ -1,4 +1,4 @@
-import { expect, taskItem, taskState, test } from './fixtures.js';
+import { expect, onTab, taskItem, taskState, test } from './fixtures.js';
 
 const SLUG = 'dark-mode';
 const TOKENS = 'Theme tokens';
@@ -11,7 +11,7 @@ test.beforeEach(async ({ agent }) => {
 
 test('a single run', async ({ page, agent }) => {
   await agent.useMockAgent();
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await expect(page.getByText('0 of 3 selected')).toBeVisible();
   await taskItem(page, TOKENS).getByRole('checkbox').check();
@@ -32,7 +32,7 @@ test('a single run', async ({ page, agent }) => {
 
 test('a batch run: a failure pauses the run, then Retry continues', async ({ page, agent }) => {
   await agent.useMockAgent({ script: { 't-theme-store': 'failure' } });
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await expect(page.getByText('3 of 3 selected')).toBeVisible();
   await page.getByRole('button', { name: 'Run 3 tasks' }).click();
 
@@ -57,7 +57,7 @@ test('closing the tab mid-run changes nothing; reopening shows the run', async (
   agent,
 }) => {
   await agent.useMockAgent({ delayMs: 4000 });
-  const url = await agent.url(SLUG);
+  const url = onTab(await agent.url(SLUG), 'tasks');
   await page.goto(url);
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await taskItem(page, TOKENS).getByRole('checkbox').check();
@@ -80,7 +80,7 @@ test('restarting the server mid-run reports the task failed; Resume finishes it'
   agent,
 }) => {
   await agent.useMockAgent({ script: { 't-theme-tokens': 'hang' } });
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await page.getByRole('button', { name: 'None', exact: true }).click();
   await taskItem(page, TOKENS).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Run 1 task' }).click();
@@ -90,7 +90,7 @@ test('restarting the server mid-run reports the task failed; Resume finishes it'
   await expect(page.getByText('Offline')).toBeVisible();
   await agent.setScript({});
   // A new server has a new token, so the page is opened from a fresh link.
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await expect(taskState(page, TOKENS)).toHaveText(/Failed/);
   const queue = page.getByRole('region', { name: 'Run queue' });
   await expect(queue).toContainText('Paused');
@@ -107,7 +107,7 @@ test('an agent that is not installed can be installed without restarting', async
   agent,
 }) => {
   const install = await agent.useMissingAgent();
-  await page.goto(await agent.url(SLUG));
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
   await expect(page.getByRole('combobox')).toHaveValue('fake');
   await expect(page.getByRole('option', { name: 'Fake agent (not installed)' })).toBeAttached();
   const missing = page.getByRole('status').filter({ hasText: "isn't installed" });

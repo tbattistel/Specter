@@ -1,0 +1,167 @@
+<script lang="ts">
+  import { tick, type Snippet } from 'svelte';
+  import { tabForAnchor, tabFromSearch, withTab, type PlanTab } from '../lib/tabs.js';
+
+  let {
+    tabs,
+    label = 'Plan',
+    children,
+  }: {
+    tabs: { id: PlanTab; label: string; count?: number }[];
+    label?: string;
+    /** The selected tab's content. */
+    children: Snippet<[PlanTab]>;
+  } = $props();
+
+  let selected = $state<PlanTab>(tabFromSearch(location.search));
+
+  function select(tab: PlanTab, focus = false) {
+    selected = tab;
+    history.replaceState(history.state, '', withTab(location.href.split('#')[0]!, tab));
+    if (focus) document.getElementById(`tab-${tab}`)?.focus();
+  }
+
+  /** Arrow keys, Home and End move between tabs, as in any tab list. */
+  function keydown(e: KeyboardEvent) {
+    const i = tabs.findIndex((t) => t.id === selected);
+    const last = tabs.length - 1;
+    const next =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+        ? i === last
+          ? 0
+          : i + 1
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+          ? i === 0
+            ? last
+            : i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? last
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    select(tabs[next]!.id, true);
+  }
+
+  /** Open the tab that holds `id`, then scroll to it and focus it. */
+  async function reveal(id: string) {
+    const tab = tabForAnchor(id);
+    if (!tab || !tabs.some((t) => t.id === tab)) return false;
+    if (tab !== selected) select(tab);
+    await tick();
+    const el = document.getElementById(id);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+    return true;
+  }
+
+  // A link to an anchor on another tab (a requirement chip on a task, a task link on a
+  // requirement) opens that tab first.
+  function click(e: MouseEvent) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
+    const id = a?.getAttribute('href')?.slice(1);
+    if (!id || document.getElementById(id)) return;
+    if (tabForAnchor(id)) {
+      e.preventDefault();
+      void reveal(id);
+    }
+  }
+
+  // An old link with a #task-… or #req-… hash lands on the right tab.
+  $effect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id && !document.getElementById(id)) void reveal(id);
+  });
+</script>
+
+<svelte:document onclick={click} />
+
+<div class="plan-tabs">
+  <div class="tablist" role="tablist" aria-label={label} aria-orientation="vertical">
+    {#each tabs as t (t.id)}
+      <button
+        type="button"
+        role="tab"
+        id="tab-{t.id}"
+        aria-selected={selected === t.id}
+        aria-controls="panel-{t.id}"
+        tabindex={selected === t.id ? 0 : -1}
+        class:selected={selected === t.id}
+        onclick={() => select(t.id)}
+        onkeydown={keydown}
+      >
+        <span class="text">{t.label}</span>
+        {#if t.count}<span class="count" aria-label="{t.count} items">{t.count}</span>{/if}
+      </button>
+    {/each}
+  </div>
+  <div class="panel" role="tabpanel" id="panel-{selected}" aria-labelledby="tab-{selected}">
+    {@render children(selected)}
+  </div>
+</div>
+
+<style>
+  .plan-tabs {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .tablist {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  [role='tab'] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.8rem 0.35rem;
+    border: var(--line) solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  [role='tab'] .text {
+    /* Small vertical text, read bottom to top. */
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  [role='tab']:hover:not(.selected) {
+    color: var(--fg);
+    border-color: var(--accent);
+  }
+  [role='tab'].selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+  .count {
+    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .panel {
+    min-width: 0;
+  }
+  @media (max-width: 480px) {
+    .plan-tabs {
+      gap: 0.6rem;
+    }
+    [role='tab'] {
+      padding: 0.6rem 0.2rem;
+    }
+  }
+</style>

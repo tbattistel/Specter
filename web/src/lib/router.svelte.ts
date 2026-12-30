@@ -1,4 +1,5 @@
 import { parseRoute } from './routes.js';
+import { searchWithoutTab } from './tabs.js';
 
 export type { Route } from './routes.js';
 
@@ -8,9 +9,9 @@ export type { Route } from './routes.js';
  */
 export const router = $state({ route: parseRoute(location.pathname) });
 
-/** `path` with the current query string (the token) kept. */
+/** `path` with the current query string (the token) kept, minus the page's own `?tab=`. */
 export function href(path: string): string {
-  return path + location.search;
+  return path + searchWithoutTab(location.search);
 }
 
 export function navigate(path: string, opts: { replace?: boolean } = {}) {
