@@ -19,7 +19,7 @@
     <ul>
       {#each g.items as item (item.id)}
         {@const by = tasksCovering(tasks, item.id)}
-        <li id={reqAnchor(item.id)}>
+        <li id={reqAnchor(item.id)} tabindex="-1">
           <span class="rid">{item.id}</span>
           <span>{item.text}</span>
           <span class="links">

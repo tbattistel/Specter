@@ -17,7 +17,7 @@
 <div class="reqs">
   {#each requirements as r (r.id)}
     {@const covering = tasksCovering(tasks, r.id)}
-    <article class="req" id={reqAnchor(r.id)}>
+    <article class="req" id={reqAnchor(r.id)} tabindex="-1">
       <header>
         <h3><span class="rid">{r.id}</span> {r.title}</h3>
         <CommentButton {slug} target={r.id} />
@@ -29,7 +29,7 @@
           <ul class="criteria">
             {#each r.criteria as c (c.id)}
               {@const by = tasksCovering(tasks, c.id)}
-              <li id={reqAnchor(c.id)}>
+              <li id={reqAnchor(c.id)} tabindex="-1">
                 <span class="rid">{c.id}</span>
                 <span class="ears">{c.text}</span>
                 <span class="links">

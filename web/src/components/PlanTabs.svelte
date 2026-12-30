@@ -16,10 +16,35 @@
 
   let selected = $state<PlanTab>(tabFromSearch(location.search));
 
-  function select(tab: PlanTab, focus = false) {
+  /**
+   * Show `tab`. A click or a link adds a history entry, so Back returns to the previous tab
+   * and place; arrow keys only replace the current one.
+   */
+  function select(tab: PlanTab, opts: { focus?: boolean; push?: boolean; hash?: string } = {}) {
+    const url = withTab(location.href.split('#')[0]!, tab) + (opts.hash ? `#${opts.hash}` : '');
+    if (opts.push && (tab !== selected || opts.hash)) {
+      // Remember where this entry was scrolled to, for Back.
+      history.replaceState({ ...(history.state ?? {}), scrollY: window.scrollY }, '');
+      history.pushState({ scrollY: 0 }, '', url);
+    } else {
+      history.replaceState(history.state, '', url);
+    }
     selected = tab;
-    history.replaceState(history.state, '', withTab(location.href.split('#')[0]!, tab));
-    if (focus) document.getElementById(`tab-${tab}`)?.focus();
+    if (opts.focus) document.getElementById(`tab-${tab}`)?.focus();
+  }
+
+  // Back and Forward restore the tab, then the target or the scroll position.
+  async function popstate(e: PopStateEvent) {
+    const tab = tabFromSearch(location.search);
+    if (!tabs.some((t) => t.id === tab)) return;
+    selected = tab;
+    await tick();
+    const scrollY = (e.state as { scrollY?: number } | null)?.scrollY;
+    if (typeof scrollY === 'number') window.scrollTo(0, scrollY);
+    else {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    }
   }
 
   /** Arrow keys, Home and End move between tabs, as in any tab list. */
@@ -42,14 +67,14 @@
               : -1;
     if (next < 0) return;
     e.preventDefault();
-    select(tabs[next]!.id, true);
+    select(tabs[next]!.id, { focus: true });
   }
 
   /** Open the tab that holds `id`, then scroll to it and focus it. */
-  async function reveal(id: string) {
+  async function reveal(id: string, push = true) {
     const tab = tabForAnchor(id);
     if (!tab || !tabs.some((t) => t.id === tab)) return false;
-    if (tab !== selected) select(tab);
+    select(tab, { push, hash: id });
     await tick();
     const el = document.getElementById(id);
     if (!el) return false;
@@ -74,11 +99,12 @@
   // An old link with a #task-… or #req-… hash lands on the right tab.
   $effect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id && !document.getElementById(id)) void reveal(id);
+    if (id && !document.getElementById(id)) void reveal(id, false);
   });
 </script>
 
 <svelte:document onclick={click} />
+<svelte:window onpopstate={popstate} />
 
 <div class="plan-tabs">
   <div class="tablist" role="tablist" aria-label={label} aria-orientation="vertical">
@@ -94,7 +120,7 @@
         class:waiting={t.waiting}
         title={t.waiting ? 'Waiting for requirements' : undefined}
         aria-describedby={t.waiting ? 'tab-waiting' : undefined}
-        onclick={() => select(t.id)}
+        onclick={() => select(t.id, { push: true })}
         onkeydown={keydown}
       >
         <span class="text">{t.label}</span>
