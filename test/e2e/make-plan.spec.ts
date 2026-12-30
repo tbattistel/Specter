@@ -30,7 +30,7 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
   });
   await expect(page.getByRole('status')).toContainText('writing the first draft');
 
-  // The first draft of the whole spec appears in the start page's tabs.
+  // The agent writes a first draft, but Design and Tasks wait for the interview.
   await agent.writePlan(SLUG, 'feature-dark-mode', {
     draftId,
     title: 'Dark mode',
@@ -41,9 +41,11 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
   });
   await page.getByRole('tab', { name: 'Design' }).click();
   await expect(page).toHaveURL(/[?&]tab=design/);
-  await expect(page.getByRole('tabpanel')).toContainText('Save the choice and apply it');
+  await expect(page.getByRole('tab', { name: 'Design' })).toHaveClass(/waiting/);
+  await expect(page.getByRole('tabpanel')).toHaveText('Waiting for requirements');
   await page.getByRole('tab', { name: /Tasks/ }).click();
-  await expect(taskItem(page, 'Settings toggle')).toBeVisible();
+  await expect(page.getByRole('tabpanel')).toHaveText('Waiting for requirements');
+  await expect(taskItem(page, 'Settings toggle')).toHaveCount(0);
   await page.getByRole('link', { name: /Open the full plan/ }).click();
   await expect(page).toHaveURL(new RegExp(`/plans/${SLUG}\\?`));
   await expect(page.getByRole('heading', { level: 1, name: 'Dark mode' })).toBeVisible();
@@ -64,8 +66,6 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     expect(result.json).toMatchObject({ status: 'answered', answer });
     await expect(page.getByText('Thinking about your answer…')).toBeVisible();
 
-    // Watch the design change live on its own tab, then go back to the questions.
-    await page.getByRole('tab', { name: 'Design' }).click();
     await agent.appendToDesign(SLUG, `## Decision ${i + 1}\n\n${answer}.`);
     const last = i === answers.length - 1;
     await agent.editPlan(SLUG, (p) => ({
@@ -73,11 +73,15 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
       interview: { asked: i + 1, total: 3 },
       ...(last ? { status: 'ready-for-review' } : {}),
     }));
-    const design = page.locator('#design');
-    await expect(design).toContainText(`Decision ${i + 1}`);
-    await expect(design).toHaveClass(/flash/);
-    await page.getByRole('tab', { name: 'Requirements' }).click();
   }
+
+  // The interview is over: Design and Tasks light up without a reload.
+  const designTab = page.getByRole('tab', { name: 'Design' });
+  await expect(designTab).not.toHaveClass(/waiting/);
+  await designTab.click();
+  const design = page.locator('#design');
+  for (const n of [1, 2, 3]) await expect(design).toContainText(`Decision ${n}`);
+  await page.getByRole('tab', { name: 'Requirements' }).click();
 
   await expect(page.getByText('3 questions answered')).toBeVisible();
   await expect(page.getByText('Earlier questions (3)')).toBeVisible();

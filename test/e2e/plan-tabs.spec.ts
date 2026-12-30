@@ -48,3 +48,26 @@ test('the plan page shows one tab at a time, kept in the URL', async ({ page, ag
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('Design and Tasks wait for the interview, then light up', async ({ page, agent }) => {
+  await agent.writePlan(SLUG, 'feature-dark-mode', {
+    status: 'interviewing',
+    interview: { asked: 0, total: 2 },
+  });
+  await page.goto(onTab(await agent.url(SLUG), 'design'));
+  const design = page.getByRole('tab', { name: 'Design' });
+  const tasks = page.getByRole('tab', { name: /Tasks/ });
+  // Waiting is marked by more than colour: a hollow dot, a dashed border and a description.
+  await expect(design).toHaveClass(/waiting/);
+  await expect(design).toHaveAttribute('aria-describedby', 'tab-waiting');
+  await expect(tasks).toHaveClass(/waiting/);
+  await expect(page.getByRole('tab', { name: 'Requirements' })).not.toHaveClass(/waiting/);
+  // The design is already written, but only the waiting message shows.
+  await expect(page.getByRole('tabpanel')).toHaveText('Waiting for requirements');
+  await expect(page.locator('#design')).toHaveCount(0);
+
+  await agent.editPlan(SLUG, (p) => ({ ...p, status: 'ready-for-review' }));
+  await expect(design).not.toHaveClass(/waiting/);
+  await expect(tasks).not.toHaveClass(/waiting/);
+  await expect(page.locator('#design')).toBeVisible();
+});
