@@ -150,13 +150,16 @@
     white-space: nowrap;
   }
   /* Lit or waiting shows in the shape of the dot, not only in colour. */
+  /* The dot is decoration: an empty alternative keeps it out of the tab's name. */
   [role='tab']::before {
     content: '●';
+    content: '●' / '';
     font-size: 0.6rem;
     line-height: 1;
   }
   [role='tab'].waiting::before {
     content: '○';
+    content: '○' / '';
   }
   [role='tab'].waiting:not(.selected) {
     opacity: 0.6;
