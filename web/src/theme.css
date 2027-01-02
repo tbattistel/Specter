@@ -69,7 +69,15 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
+}
+
+/* Nothing scrolls sideways. The body uses clip because hidden would also cut off whatever
+   hangs below a short page, such as a tooltip. */
+html {
   overflow-x: hidden;
+}
+body {
+  overflow-x: clip;
 }
 
 a {
