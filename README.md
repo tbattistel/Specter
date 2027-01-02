@@ -6,7 +6,7 @@ You talk to **your own coding agent** (Claude Code, Cursor or Codex). The agent 
 
 - **`/make-plan <idea>`** opens a compact start form. The agent writes the requirements, then asks you a few questions on the page, one at a time, each chosen from your previous answer, and only then writes the design and tasks.
 - **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan dark-mode`).
-- Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, on one page with diagrams.
+- Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, each in its own tab on the plan page, with diagrams.
 - **Comments from the page reach your agent**, and tasks can be run from the page once the interview is over, each in a fresh agent session over ACP (Agent Client Protocol).
 - **Your repo's agent rules apply.** Plans and task runs follow the AGENTS.md, CLAUDE.md, Cursor rules and Kiro steering already in the repo, whichever agent runs them (`specter rules` lists what was found).
 

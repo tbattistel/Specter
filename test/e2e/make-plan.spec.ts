@@ -3,7 +3,7 @@ import { expect, questionCard, taskItem, test } from './fixtures.js';
 const SLUG = 'dark-mode';
 const REQUIREMENTS = 'Add a dark mode to the settings page';
 
-test('/make-plan: start page, first draft, three questions with live edits, approve', async ({
+test('/make-plan: start page, requirements, three questions, then the design and tasks light up', async ({
   page,
   agent,
 }) => {
