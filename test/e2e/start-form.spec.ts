@@ -49,3 +49,48 @@ test('the start form uses the full width and fits one screen', async ({ page, ag
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('a tooltip that hangs below the page content shows in full', async ({ page, agent }) => {
+  const created = await agent.newDraft('Add a dark mode to the settings page');
+  // Taller than the page content, so there is empty window below the form.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(created.json.url);
+
+  for (const name of ['Ask me everything', 'Big calls only', 'You decide']) {
+    const option = page.getByRole('radio', { name });
+    await page.mouse.move(0, 0);
+    await expect(option).toBeVisible();
+    await option.hover();
+
+    // The tooltip is a pseudo-element, so work out where its bottom edge is.
+    const edge = await option.evaluate((el) => {
+      const tip = getComputedStyle(el, '::after');
+      const box = el.getBoundingClientRect();
+      const px = (value: string) => parseFloat(value) || 0;
+      const height =
+        tip.boxSizing === 'border-box'
+          ? px(tip.height)
+          : px(tip.height) +
+            px(tip.paddingTop) +
+            px(tip.paddingBottom) +
+            px(tip.borderTopWidth) +
+            px(tip.borderBottomWidth);
+      return { x: box.left + el.clientLeft + 10, y: box.top + el.clientTop + px(tip.top) + height };
+    });
+    expect(edge.y).toBeLessThan(900);
+
+    // Its bottom border is drawn there, where the page was empty before.
+    const clip = { x: edge.x, y: edge.y - 4, width: 40, height: 4 };
+    const hovered = await page.screenshot({ clip });
+    await page.mouse.move(0, 0);
+    expect(hovered.equals(await page.screenshot({ clip })), `${name} is cut off`).toBe(false);
+  }
+
+  // In a narrow window, a tooltip doesn't make the page scroll sideways.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await page.getByRole('radio', { name: 'You decide' }).hover();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
