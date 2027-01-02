@@ -1,6 +1,6 @@
 // The scripted fake agent for the end-to-end tests: it drives the built `specter` CLI and
 // edits plan files the way a coding agent following the make-plan skill would.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -56,6 +56,9 @@ type Json = Record<string, unknown>;
 
 /** A temp repo with its own SPECTER_HOME, and the CLI commands an agent would run there. */
 export class FakeAgent {
+  /** Commands that haven't finished, such as a `wait` nobody answered. */
+  private readonly running = new Set<ChildProcess>();
+
   private constructor(
     readonly root: string,
     readonly home: string,
@@ -81,6 +84,8 @@ export class FakeAgent {
         env,
         windowsHide: true,
       });
+      this.running.add(child);
+      child.on('close', () => this.running.delete(child));
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
@@ -175,13 +180,28 @@ export class FakeAgent {
    * Register the mock ACP agent as this repo's default agent. `script` maps task IDs to
    * scenarios (see test/mock-acp-agent.mjs) and can be changed between runs.
    */
-  async useMockAgent(opts: { delayMs?: number; script?: Record<string, unknown> } = {}) {
+  async useMockAgent(
+    opts: {
+      delayMs?: number;
+      name?: string;
+      label?: string;
+      script?: Record<string, unknown>;
+    } = {},
+  ) {
     await this.setScript(opts.script ?? {});
+    const name = opts.name ?? 'mock';
     const env: Record<string, string> = { MOCK_ACP_SCRIPT: this.scriptFile };
     if (opts.delayMs) env.MOCK_ACP_DELAY_MS = String(opts.delayMs);
     await this.writeJson(path.join(this.root, '.plans', 'specter.config.json'), {
-      defaultAgent: 'mock',
-      agents: { mock: { command: process.execPath, args: [MOCK_AGENT], env } },
+      defaultAgent: name,
+      agents: {
+        [name]: {
+          ...(opts.label ? { label: opts.label } : {}),
+          command: process.execPath,
+          args: [MOCK_AGENT],
+          env,
+        },
+      },
     });
   }
 
@@ -241,6 +261,16 @@ export class FakeAgent {
   /** Stop the server and delete the temp folders. */
   async dispose(): Promise<void> {
     await this.stop().catch(() => {});
+    // They run in the temp folder, and Windows can't delete a folder that is in use.
+    await Promise.all(
+      [...this.running].map(
+        (child) =>
+          new Promise((resolve) => {
+            child.once('close', resolve);
+            child.kill();
+          }),
+      ),
+    );
     await rm(path.dirname(this.root), { recursive: true, force: true, maxRetries: 5 });
   }
 

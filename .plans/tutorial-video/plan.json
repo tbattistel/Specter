@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "id": "tutorial-video",
+  "draftId": "d_mydxwswq879c94",
+  "type": "feature",
+  "title": "Tutorial VIdeo",
+  "overview": "Make a promo video of at most 30 seconds that shows someone using Specter, from typing an idea to running the tasks, with a voiceover, music and captions. A script records the real pages and saves a 720p MP4, so the video can be made again whenever the UI changes.",
+  "status": "in-progress",
+  "interview": {
+    "asked": 5,
+    "total": 10
+  },
+  "createdAt": "2027-01-02T04:54:33.368Z",
+  "updatedAt": "2027-01-02T04:58:28.023Z",
+  "tasks": [
+    {
+      "id": "t-capture-encode",
+      "title": "Record a page to a checked MP4",
+      "description": "Add test/promo/encode.ts and check.ts, and the npm run promo and promo:setup scripts. Capture timestamped Chromium screencast frames at 1280x720, encode them as H.264 at 30 fps, and check length, size and format. Prove it with a short recording of the Plans page.",
+      "dependsOn": [],
+      "requirements": [
+        "R2.1",
+        "R2.2",
+        "R2.3",
+        "R3.2"
+      ],
+      "acceptance": [
+        "npm run promo writes promo/specter-promo.mp4 that passes check.ts",
+        "Tests show that check.ts rejects a file that is too long, the wrong size or the wrong format",
+        "npm run typecheck, npm run lint and npm run format:check pass"
+      ]
+    },
+    {
+      "id": "t-overlay",
+      "title": "Add the cursor, captions and end card",
+      "description": "Add test/promo/overlay.ts with a moving cursor, click ripple, captions, the drawn terminal scene and the end card, using the theme colours and fonts.",
+      "dependsOn": [
+        "t-capture-encode"
+      ],
+      "requirements": [
+        "R1.2",
+        "R1.3",
+        "R1.4",
+        "R2.5"
+      ],
+      "acceptance": [
+        "A test recording shows the cursor reaching a button before the click",
+        "Every caption has at most 8 words and is readable at 720p",
+        "npm run typecheck, npm run lint and npm run format:check pass"
+      ]
+    },
+    {
+      "id": "t-scenes",
+      "title": "Play the six scenes",
+      "description": "Write test/promo/record.ts to play the story with FakeAgent and the mock ACP agent, each scene within its time budget. Name the scene if one fails, and clean up temporary files.",
+      "dependsOn": [
+        "t-overlay"
+      ],
+      "requirements": [
+        "R1.1",
+        "R1.5",
+        "R2.3",
+        "R2.4",
+        "R3.1",
+        "R3.3"
+      ],
+      "acceptance": [
+        "npm run promo records all six scenes in order in at most 30 seconds",
+        "Stopping on a missing element names the scene and leaves no temporary folder or server",
+        "No token, user name or local path appears in any frame",
+        "npm run typecheck, npm run lint and npm run format:check pass"
+      ]
+    },
+    {
+      "id": "t-audio",
+      "title": "Add the voiceover and music",
+      "description": "Write the script of about 60 words. Add npm run promo:voice, which generates one audio file per scene with Kokoro on the local computer. Commit the voice in test/promo/audio/ with LICENSES.md, compose the music in music.ts, and mix both in encode.ts with the music lowered under the voice and faded out at the end.",
+      "dependsOn": [
+        "t-scenes"
+      ],
+      "requirements": [
+        "R4",
+        "R2.5"
+      ],
+      "acceptance": [
+        "npm run promo:voice regenerates every line without an account",
+        "Each voiceover line ends before its scene does, and npm run promo stops with an error if one does not",
+        "check.ts confirms an AAC audio track",
+        "LICENSES.md names the source and licence of every audio file",
+        "npm run typecheck, npm run lint and npm run format:check pass"
+      ]
+    },
+    {
+      "id": "t-review-document",
+      "title": "Review the video and document the command",
+      "description": "Watch the full video, fix pace and readability, and describe npm run promo in the Developing Specter section of README.md.",
+      "dependsOn": [
+        "t-audio"
+      ],
+      "requirements": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "acceptance": [
+        "The maintainer has the final specter-promo.mp4",
+        "The maintainer has watched the video and accepted it",
+        "README.md says how to record it again",
+        "npm run build and npm test pass",
+        "npm run typecheck, npm run lint and npm run format:check pass"
+      ]
+    }
+  ]
+}
