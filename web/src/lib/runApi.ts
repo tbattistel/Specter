@@ -17,6 +17,8 @@ export interface AgentInfo {
   installCommand?: string;
   /** How to install it when there's no single command. */
   installHelp?: string;
+  /** A command that signs the agent in; `signIn` runs it. */
+  loginCommand?: string;
 }
 
 /** One live transcript line, as the `transcript` SSE event sends it. */
@@ -31,6 +33,10 @@ export interface TranscriptEvent {
 const plan = (slug: string) => `/api/plans/${encodeURIComponent(slug)}`;
 
 export const getAgents = () => api<{ agents: AgentInfo[]; defaultAgent?: string }>('/api/agents');
+
+/** Run the agent's login command; resolves once the person has signed in. */
+export const signIn = (agent: string) =>
+  api<{ ok: true }>(`/api/agents/${encodeURIComponent(agent)}/login`, { body: {} });
 
 export const listRuns = (slug: string) =>
   api<{ runs: RunRecord[] }>(`${plan(slug)}/runs`).then((r) => r.runs);

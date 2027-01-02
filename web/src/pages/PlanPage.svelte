@@ -272,6 +272,11 @@
           busy: busy || starting,
           ontoggle: toggle,
           controls: (id) => taskControls(run, progress, id),
+          signIn: (id) => {
+            if (run?.tasks.find((t) => t.id === id)?.outcome !== 'signed-out') return undefined;
+            const a = agents.find((x) => x.name === run?.agent);
+            return a?.loginCommand ? { agent: a.name, label: a.label ?? a.name } : undefined;
+          },
           onretry: (id) =>
             taskControls(run, progress, id).retry === 'run' ? act('retry', id) : run_([id]),
           onskip: (id) => act('skip', id),

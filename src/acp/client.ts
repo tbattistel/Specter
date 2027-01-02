@@ -8,7 +8,12 @@ import {
 } from '@agentclientprotocol/sdk';
 import { appendJsonl } from '../store/fsutil.js';
 import { VERSION } from '../version.js';
-import { agentInstalled, missingAgentMessage, type ResolvedAgent } from './config.js';
+import {
+  agentInstalled,
+  missingAgentMessage,
+  signedOutMessage,
+  type ResolvedAgent,
+} from './config.js';
 import { answerPermission } from './permissions.js';
 import { killTree, spawnAgent } from './process.js';
 import { classifyTurn, type ReportedResult, type RunOutcome } from './result.js';
@@ -77,6 +82,9 @@ class RunEnded extends Error {
 }
 
 const STDERR_TAIL = 2000;
+
+/** The JSON-RPC error code ACP reserves for "authentication required". */
+const AUTH_REQUIRED = -32000;
 
 /**
  * Run one task in a fresh agent process and ACP session: initialize, session/new in
@@ -246,6 +254,9 @@ export async function runAgentTask(opts: RunTaskOptions): Promise<RunTaskResult>
         : { ...classifyTurn(stopReason, text), stopReason };
   } catch (e) {
     let err = cancelReason ?? (e instanceof RunEnded ? e : undefined);
+    if (!err && (e as { code?: unknown }).code === AUTH_REQUIRED) {
+      err = new RunEnded('signed-out', signedOutMessage(agent, (e as Error).message));
+    }
     if (!err) {
       // The connection usually closes just before the exit event; wait briefly for it so
       // a crash reports its exit code and stderr rather than "connection closed".

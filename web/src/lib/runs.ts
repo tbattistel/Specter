@@ -80,6 +80,8 @@ export interface TaskRunUi {
   busy: boolean;
   ontoggle: (id: string, on: boolean) => void;
   controls: (id: string) => TaskControls;
+  /** The agent to sign in to, when that's why the task failed. */
+  signIn: (id: string) => { agent: string; label: string } | undefined;
   onretry: (id: string) => void;
   onskip: (id: string) => void;
   ontranscript: (id: string) => void;

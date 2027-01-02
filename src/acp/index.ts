@@ -4,6 +4,7 @@ export * from './config.js';
 export * from './permissions.js';
 export * from './result.js';
 export * from './prompt.js';
+export { AgentLogins } from './login.js';
 export { runAgentTask } from './client.js';
 export type { RunTaskOptions, RunTaskResult, TranscriptEntry } from './client.js';
 export * from './run.js';

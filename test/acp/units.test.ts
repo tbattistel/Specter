@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   answerPermission,
+  BUILT_IN_AGENTS,
   buildTaskPrompt,
   classifyTurn,
   decide,
@@ -13,6 +14,7 @@ import {
   resolveAgent,
   RULES_PROMPT_LIMIT,
   rulesSection,
+  signedOutMessage,
 } from '../../src/acp/index.js';
 import type { RuleFile } from '../../src/rules/index.js';
 import { loadPlan } from '../../src/plan/load.js';
@@ -151,6 +153,26 @@ describe('agent config', async () => {
   it('names the file when config is invalid JSON', async () => {
     await writeFile(path.join(root, '.plans', 'specter.config.json'), '{oops');
     await expect(loadConfig(root, { home })).rejects.toThrow(/specter\.config\.json/);
+  });
+});
+
+describe('signed-out message', () => {
+  it('names the login command of every built-in agent', () => {
+    for (const [name, login] of [
+      ['claude', 'claude auth login'],
+      ['codex', 'codex login'],
+      ['cursor', 'agent login'],
+    ] as const) {
+      const agent = resolveAgent({ agents: { ...BUILT_IN_AGENTS } }, name);
+      expect(signedOutMessage(agent)).toContain(`Run \`${login}\``);
+    }
+  });
+
+  it("works without a login command and keeps the agent's own reason", () => {
+    const agent = resolveAgent({ agents: { mine: { command: 'mine' } } }, 'mine');
+    expect(signedOutMessage(agent, 'Authentication required: key revoked')).toBe(
+      "mine isn't signed in, or its login has expired. Sign in to it in a terminal, then retry the task. The agent said: key revoked",
+    );
   });
 });
 

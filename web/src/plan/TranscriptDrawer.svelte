@@ -61,6 +61,7 @@
     failed: 'Failed',
     'no-result': 'Finished without a result line',
     crashed: 'Agent crashed',
+    'signed-out': 'Agent not signed in',
     'timed-out': 'Timed out',
     cancelled: 'Cancelled',
   };

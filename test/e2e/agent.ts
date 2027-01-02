@@ -185,6 +185,7 @@ export class FakeAgent {
       delayMs?: number;
       name?: string;
       label?: string;
+      loginCommand?: string;
       script?: Record<string, unknown>;
     } = {},
   ) {
@@ -200,6 +201,7 @@ export class FakeAgent {
           command: process.execPath,
           args: [MOCK_AGENT],
           env,
+          ...(opts.loginCommand ? { loginCommand: opts.loginCommand } : {}),
         },
       },
     });

@@ -100,6 +100,17 @@ describe('runAgentTask against the mock agent', async () => {
     expect(entries.at(-1)).toMatchObject({ type: 'end', outcome: 'crashed' });
   });
 
+  it('says how to sign in when the agent has no login, rather than calling it a crash', async () => {
+    const { result, entries } = await run('signed-out', {
+      agent: mockAgent('signed-out', { label: 'Claude Code', loginCommand: 'claude auth login' }),
+    });
+    expect(result.outcome).toBe('signed-out');
+    expect(result.error).toBe(
+      "Claude Code isn't signed in, or its login has expired. Run `claude auth login` in a terminal to sign in, then retry the task.",
+    );
+    expect(entries.at(-1)).toMatchObject({ type: 'end', outcome: 'signed-out' });
+  });
+
   it('classifies a hang as timed out and stops the agent', async () => {
     const t0 = Date.now();
     const { result } = await run('hang', { timeoutMs: 1500 });

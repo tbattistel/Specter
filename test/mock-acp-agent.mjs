@@ -4,6 +4,7 @@
 //   failure    reply ending in a SPECTER_RESULT failure line
 //   no-result  reply with no result line
 //   crash      exit with code 3 in the middle of the turn
+//   signed-out  refuse the prompt with ACP's "authentication required" error
 //   hang       never finish the turn and ignore session/cancel
 //   cancel     wait for session/cancel, then stop with stopReason "cancelled"
 // Every turn first streams a message, a tool call and a permission request (kind "edit").
@@ -16,7 +17,13 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
-import { agent, methods, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
+import {
+  agent,
+  methods,
+  ndJsonStream,
+  PROTOCOL_VERSION,
+  RequestError,
+} from '@agentclientprotocol/sdk';
 
 const defaultScenario = process.env.MOCK_ACP_SCENARIO ?? 'success';
 
@@ -63,6 +70,7 @@ const app = agent({ name: 'mock-acp-agent' })
     const { sessionId } = params;
     const step = stepFor(params.prompt);
     const { scenario } = step;
+    if (scenario === 'signed-out') throw RequestError.authRequired();
     const update = (u) => client.notify(methods.client.session.update, { sessionId, update: u });
     const say = (text) =>
       update({
