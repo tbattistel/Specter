@@ -142,7 +142,9 @@ export function checkPlan(plan: PlanModel): PlanIssue[] {
   }
   if (plan.markdown.design !== undefined)
     issues.push(...designOutlineWarnings(plan.markdown.design));
-  if (json.type === 'feature') {
+  // Tasks come after the interview, so coverage is only checked once it's over.
+  const interviewing = json.status === 'draft' || json.status === 'interviewing';
+  if (json.type === 'feature' && !interviewing) {
     const covered = new Set(json.tasks.flatMap((t) => t.requirements.map((r) => r.split('.')[0])));
     for (const r of plan.requirements) {
       if (!covered.has(r.id)) {

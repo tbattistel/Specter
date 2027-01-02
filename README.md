@@ -4,7 +4,7 @@ Cursor-style planning for any agent setup.
 
 You talk to **your own coding agent** (Claude Code, Cursor or Codex). The agent writes and edits a plan, and the plan page, open in your browser (or the agent's built-in one), updates instantly.
 
-- **`/make-plan <idea>`** opens a compact start form. The agent writes a first draft of the whole spec, then asks you a few questions on the page, one at a time, each chosen from your previous answer. Every answer refines the plan live.
+- **`/make-plan <idea>`** opens a compact start form. The agent writes the requirements, then asks you a few questions on the page, one at a time, each chosen from your previous answer, and only then writes the design and tasks.
 - **`/open-plan`** shows the plans in this repo, or opens one plan (`/open-plan dark-mode`).
 - Plans are **spec-driven, like Kiro**: Requirements → Design → Tasks for features, and Bug analysis → Fix design → Tasks for bugs, on one page with diagrams.
 - **Comments from the page reach your agent**, and tasks can be run from the page once the interview is over, each in a fresh agent session over ACP (Agent Client Protocol).
@@ -94,7 +94,7 @@ The hook runs `specter inbox --all --hook` before each of your messages: it adds
    - **Type:** Feature or Bug.
    - **Design Involvement:** _Ask me everything_, _Big calls only_ (the default: scope, architecture, UX) or _You decide_.
    - **Max questions:** an upper bound, 0–20 (0 skips the interview).
-5. Click **Start Plan**. Claude reads the repo and writes a first draft of the requirements, design and tasks into `.plans/<slug>/`. The Design and Tasks tabs on the left fill in as it writes; follow the link to the full plan page, which has the same Requirements, Design and Tasks tabs. The open tab is kept in the URL, so a reload or a shared link opens it again.
+5. Click **Start Plan**. Claude looks at the repo and writes the requirements into `.plans/<slug>/`, asks its questions, then writes the design and tasks. The Design and Tasks tabs on the left light up once the interview is over; follow the link to the full plan page, which has the same Requirements, Design and Tasks tabs. The open tab is kept in the URL, so a reload or a shared link opens it again.
 6. **The interview:** a question card appears on the plan page with 2–4 suggested answers and a text box. Click an answer or type your own; Claude edits the plan (the changed sections flash) and asks the next question. **Skip** asks something else; **Finish early** ends the interview. You can answer in the Claude Code chat instead.
 7. When the interview ends the plan is **Ready for review**. Comment on any section, requirement or task with its **Comment** button (Claude gets the comment with your next message), or keep refining in chat.
 8. Tick the tasks to start and click **Run**, or keep refining the plan first. The plan's files in `.plans/<slug>/` are ordinary files to commit with your code.
@@ -123,7 +123,7 @@ sequenceDiagram
   A->>P: specter open (start page)
   U->>P: fill in the start form, Start Plan
   A->>G: specter wait (returns the answers)
-  A->>A: read the repo, write the first draft
+  A->>A: read the repo, write the requirements
   G-->>P: file change, live update
   loop up to N questions
     A->>G: specter ask (question + suggested answers)

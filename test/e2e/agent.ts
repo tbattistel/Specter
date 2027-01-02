@@ -153,6 +153,12 @@ export class FakeAgent {
     await this.writeJson(path.join(dir, 'plan.json'), { ...json, id: slug, ...fields });
   }
 
+  /** Write only the requirements of an example plan, as the agent does before its interview. */
+  async writeRequirements(slug: string, example: string, fields: Json = {}): Promise<void> {
+    await this.writePlan(slug, example, { status: 'interviewing', tasks: [], ...fields });
+    await rm(path.join(this.planDir(slug), 'design.md'), { force: true });
+  }
+
   async readPlan(slug: string): Promise<Json> {
     return JSON.parse(await readFile(path.join(this.planDir(slug), 'plan.json'), 'utf8')) as Json;
   }

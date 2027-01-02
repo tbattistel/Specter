@@ -335,6 +335,35 @@ describe('warnings', () => {
   });
 });
 
+describe('during the interview', () => {
+  const requirementsOnly = (status: string) =>
+    fixture(
+      FEATURE,
+      (j) => {
+        j.status = status as PlanJson['status'];
+        j.tasks = [];
+      },
+      (d) => rm(path.join(d, 'design.md')),
+    );
+
+  it('validates with only plan.json and the requirements', async () => {
+    const result = await loadPlan(await requirementsOnly('interviewing'));
+    expect(result.issues.map(formatIssue)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('needs design.md and covered requirements once the interview is over', async () => {
+    const result = await loadPlan(await requirementsOnly('ready-for-review'));
+    expect(result.ok).toBe(false);
+    expect(result.issues.map(formatIssue)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^design\.md: missing\./),
+        expect.stringMatching(/no task covers requirement R1/),
+      ]),
+    );
+  });
+});
+
 describe('findCycles', () => {
   it('reports each cycle once and ignores unknown targets', () => {
     const cycles = findCycles([

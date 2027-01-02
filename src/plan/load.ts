@@ -145,14 +145,17 @@ export async function loadPlan(dir: string): Promise<LoadResult> {
     }
   }
 
-  if (designMd === undefined) {
+  // The design and tasks are written after the interview, so until then design.md may be
+  // missing (an empty file is still an error: it's probably a half-written one).
+  const interviewing = planJson.status === 'draft' || planJson.status === 'interviewing';
+  if (designMd === undefined && !interviewing) {
     missing(
       'design.md',
       planJson.type === 'feature'
         ? 'Feature plans need design.md (architecture diagram, data flow, components, interfaces, error handling).'
         : 'Bug plans need design.md with the fix design (root cause, diagram of the broken path, the fix).',
     );
-  } else if (!designMd.trim()) {
+  } else if (designMd !== undefined && !designMd.trim()) {
     issues.push({ severity: 'error', file: 'design.md', message: 'is empty.' });
   }
 

@@ -20,15 +20,15 @@ Before anything else, run `specter inbox --all`. Comments the user typed on the 
 3. Run `specter wait <draftId>`. Exit code 3 means it timed out with no answer yet: run the same command again, silently, until it returns (exit 0). It prints the type (feature or bugfix), the title, the requirements, the user's **involvement** (`all`, `key` or `delegate`) and the question limit N.
 4. The requirements may be an issue key or link instead of text. Look it up with the tools you have (for example `gh issue view <n>`, or an issue-tracker MCP server). If you can't, ask the user to paste it in chat.
 
-## 2. First draft
+## 2. Requirements first
 
 1. Run `specter rules`. It lists the repo's agent rule files (AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering) and when each applies. Read the ones that apply to this change, if you haven't already, and follow them in the plan: the design and tasks should fit them. If the user's request conflicts with a rule, ask about it in the interview (with involvement `delegate`, decide and record the choice in `design.md`).
-2. Read the parts of the repo the change touches: enough to name real files, modules and interfaces.
-3. Pick a short slug (`dark-mode`, `login-crash`) and write the whole plan at once in `.plans/<slug>/`:
-   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page shows the plan), `type`, `title` (the user's title), a two-or-three-sentence `overview`, `status: "interviewing"` (or `"ready-for-review"` when N is 0, or when involvement is `delegate` and nothing blocks you), `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `tasks`.
-   - Features: `requirements.md` and `design.md`. Bugs: `bugfix.md` and `design.md`.
-4. Run `specter validate <slug>` and fix every error before going on.
-5. The start page's Design and Tasks tabs fill in by themselves as you write the files, wherever the page is open.
+2. Take a quick look at the parts of the repo the change touches: enough to ask good questions. Read more deeply during and after the interview.
+3. Pick a short slug (`dark-mode`, `login-crash`) and write the requirements in `.plans/<slug>/`. Don't write a design or tasks yet: the user's answers shape them, so they come after the interview.
+   - `plan.json`: `version: 1`, `id` = slug, `draftId` (the draft ID from step 1, so the start page shows the plan), `type`, `title` (the user's title), a two-or-three-sentence `overview`, `status: "interviewing"`, `interview: { "asked": 0, "total": N }`, `createdAt`/`updatedAt`, and `"tasks": []`.
+   - Features: `requirements.md`. Bugs: `bugfix.md`.
+4. Run `specter validate <slug>` and fix every error before going on. While `status` is `"interviewing"`, a plan without `design.md` or tasks is valid.
+5. **No interview** (N is 0, or involvement is `delegate` and nothing blocks you): go straight to step 4 of the next section and write the design and tasks now.
 
 ## 3. Interview (up to N questions)
 
@@ -57,14 +57,21 @@ specter ask <slug> --question "<question>" --option "<answer 1>" --option "<answ
 
 - Give 2–4 suggested answers that are real, distinct choices. The user can also type their own.
 - Exit code 3 means no answer yet: run **the identical command** again. It re-attaches to the same card, so no answer is lost.
-- **Answer:** edit the plan to reflect it (requirements, design and tasks as needed), increase `interview.asked` by one, update `updatedAt`, run `specter validate <slug>` and fix errors. Only then choose the next question, based on this answer and the updated plan.
+- **Answer:** update the requirements (or bug analysis) to reflect it, and keep any design decision it settles in mind for the design. Increase `interview.asked` by one, update `updatedAt`, run `specter validate <slug>` and fix errors. Only then choose the next question, based on this answer and the updated plan.
 - **Skipped:** ask a different question on another topic, or stop if nothing important is left. It doesn't count toward N.
 - **Finished:** stop the interview.
 - If the user answers in chat instead, treat it exactly like an answer from the page.
 
+Questions come before any design exists, so a question about a design choice describes the options in the question itself rather than pointing at a drafted design.
+
 Good questions target the biggest remaining gap or risk: scope boundaries, behavior at edge cases, error handling, data and migrations, who the user is, how "done" is measured. Don't ask what the code already tells you. Don't ask two things at once.
 
-When the interview ends (nothing important left, N answered, or Finished), set `status` to `"ready-for-review"`, validate, and tell the user the plan is ready for review: they can comment on the page, keep refining in chat, or tick tasks on the page and click **Run**.
+When the interview ends (nothing important left, N answered, or Finished, and also when there was no interview):
+
+1. Read whatever more of the repo the design needs.
+2. Write `design.md` and the `tasks` in `plan.json`, once, from the requirements and the answers. With involvement `key` or `delegate`, record the details you decided in `design.md`.
+3. Set `status` to `"ready-for-review"` and update `updatedAt`. Run `specter validate <slug>` and fix every error: from here on `design.md` and tasks are required.
+4. Tell the user the plan is ready: they can comment on the page, keep refining in chat, or tick tasks on the page and click **Run**. The page's Design and Tasks tabs light up now.
 
 ## Spec-writing rules
 
