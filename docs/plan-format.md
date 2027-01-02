@@ -7,7 +7,7 @@ Each plan is one folder under `.plans/`. The folder name is the plan's `id`.
   plan.json          type, title, status, interview progress, tasks
   requirements.md    feature plans only
   bugfix.md          bug plans only
-  design.md          both: design (features) or fix design (bugs)
+  design.md          both: design (features) or fix design (bugs); written after the interview
 ```
 
 Run `specter validate .plans/<slug>` to check a plan. Errors name the file, the field or heading, and the task ID. Examples: [`examples/feature-dark-mode`](../examples/feature-dark-mode) and [`examples/bug-login-crash`](../examples/bug-login-crash).
@@ -86,6 +86,8 @@ Section headings and item templates follow Kiro's bugfix specs. Specter adds bol
 All four sections are required, and each behavior section needs at least one item. Bug plans start with a failing regression test task and end with a task that checks every `U` item.
 
 ## design.md
+
+The design and the tasks are written after the interview. While `status` is `draft` or `interviewing`, `design.md` may be missing and `tasks` may be empty, and requirements with no task aren't reported. From `ready-for-review` on, a missing `design.md` is an error and uncovered requirements are warnings, as before.
 
 Markdown, in this order:
 

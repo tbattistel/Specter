@@ -296,7 +296,7 @@
           <div class="status" role="status">
             {#if listening || draft?.status === 'consumed'}
               <span class="spinner" aria-hidden="true"></span>
-              Your agent is reading the repo and writing the first draft…
+              Your agent is reading the repo and writing the requirements…
             {:else}
               Saved. Run <code>/make-plan</code> in your agent to continue.
               <button class="btn small-btn" onclick={copyCommand}>

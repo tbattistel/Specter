@@ -28,13 +28,12 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     involvement: 'key',
     maxQuestions: 3,
   });
-  await expect(page.getByRole('status')).toContainText('writing the first draft');
+  await expect(page.getByRole('status')).toContainText('writing the requirements');
 
-  // The agent writes a first draft, but Design and Tasks wait for the interview.
-  await agent.writePlan(SLUG, 'feature-dark-mode', {
+  // The agent writes the requirements first; Design and Tasks wait for the interview.
+  await agent.writeRequirements(SLUG, 'feature-dark-mode', {
     draftId,
     title: 'Dark mode',
-    status: 'interviewing',
     interview: { asked: 0, total: 3 },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -50,7 +49,7 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
   await expect(page).toHaveURL(new RegExp(`/plans/${SLUG}\\?`));
   await expect(page.getByRole('heading', { level: 1, name: 'Dark mode' })).toBeVisible();
 
-  // Three questions, each answered on the page, then a live spec edit and the next one.
+  // Three questions, each answered on the page; the agent updates the plan after each.
   const answers = ['Follow the system setting', 'A three-way switch', 'Only the settings page'];
   for (const [i, answer] of answers.entries()) {
     const question = `Question number ${i + 1}?`;
@@ -66,14 +65,18 @@ test('/make-plan: start page, first draft, three questions with live edits, appr
     expect(result.json).toMatchObject({ status: 'answered', answer });
     await expect(page.getByText('Thinking about your answer…')).toBeVisible();
 
-    await agent.appendToDesign(SLUG, `## Decision ${i + 1}\n\n${answer}.`);
-    const last = i === answers.length - 1;
-    await agent.editPlan(SLUG, (p) => ({
-      ...p,
-      interview: { asked: i + 1, total: 3 },
-      ...(last ? { status: 'ready-for-review' } : {}),
-    }));
+    await agent.editPlan(SLUG, (p) => ({ ...p, interview: { asked: i + 1, total: 3 } }));
   }
+
+  // Only now does the agent write the design and tasks, from the answers.
+  await agent.writePlan(SLUG, 'feature-dark-mode', {
+    draftId,
+    title: 'Dark mode',
+    status: 'ready-for-review',
+    interview: { asked: 3, total: 3 },
+  });
+  for (const [i, answer] of answers.entries())
+    await agent.appendToDesign(SLUG, `## Decision ${i + 1}\n\n${answer}.`);
 
   // The interview is over: Design and Tasks light up without a reload.
   const designTab = page.getByRole('tab', { name: 'Design' });
@@ -118,7 +121,7 @@ test('Make plan button: the draft waits for a later /make-plan', async ({ page, 
     title: 'Login crash',
     requirements: 'The app crashes when the password is empty',
   });
-  await expect(page.getByRole('status')).toContainText('writing the first draft');
+  await expect(page.getByRole('status')).toContainText('writing the requirements');
 
   await agent.writePlan('login-crash', 'bug-login-crash', {
     draftId,
