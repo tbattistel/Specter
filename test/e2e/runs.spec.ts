@@ -51,6 +51,31 @@ test('a batch run: a failure pauses the run, then Retry continues', async ({ pag
   expect((await agent.readPlan(SLUG)).status).toBe('done');
 });
 
+test('signing in from a task that failed because the agent is signed out', async ({
+  page,
+  agent,
+}) => {
+  await agent.useMockAgent({
+    label: 'Mock agent',
+    script: { 't-theme-tokens': 'signed-out' },
+    // Stands in for a real login: once it has run, the agent works.
+    loginCommand: `node -e "require('fs').writeFileSync('mock-script.json', '{}')"`,
+  });
+  await page.goto(onTab(await agent.url(SLUG), 'tasks'));
+  await page.getByRole('button', { name: 'None', exact: true }).click();
+  await taskItem(page, TOKENS).getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Run 1 task' }).click();
+
+  const task = taskItem(page, TOKENS);
+  await expect(task).toContainText("Mock agent isn't signed in");
+  await expect(page.getByText('Agent not signed in')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await task.getByRole('button', { name: 'Sign in to Mock agent' }).click();
+  await expect(task).toContainText('Signed in to Mock agent');
+  await task.getByRole('button', { name: 'Retry' }).click();
+  await expect(taskState(page, TOKENS)).toHaveText(/Done/);
+});
+
 test('closing the tab mid-run changes nothing; reopening shows the run', async ({
   page,
   context,

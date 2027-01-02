@@ -41,6 +41,8 @@ Read from `~/.specter/config.json`, then `.plans/specter.config.json` (repo wins
 
 **installCommand** (a command, shown with a Copy button) or **installHelp** (a sentence) on an agent tells people how to install it when its command is missing.
 
+**loginCommand** on an agent is the shell command that signs it in. When an agent refuses to run because it isn't signed in, the error names the command and the task shows a **Sign in** button that runs it. The command has to open the browser itself and exit when it's done, because it gets no terminal. If you change Cursor's `command` to `cursor-agent`, set this to `cursor-agent login` too.
+
 **repoRules** (default `true`) lists the repo's agent rule files in every task prompt; see below.
 
 ## Repo rules
@@ -66,14 +68,15 @@ The prompt holds the plan overview, the requirements (or bug analysis) the task 
 SPECTER_RESULT {"status":"success","summary":"..."}
 ```
 
-| Outcome     | When                                                                            |
-| ----------- | ------------------------------------------------------------------------------- |
-| `succeeded` | stopReason `end_turn` and the last line reports `success`                       |
-| `failed`    | the last line reports `failure`, or another stopReason                          |
-| `no-result` | `end_turn` without a valid result line                                          |
-| `crashed`   | the process failed to start, exited or broke the connection                     |
-| `timed-out` | no end of turn before the timeout; `session/cancel`, then the process is killed |
-| `cancelled` | stopped by the caller                                                           |
+| Outcome      | When                                                                            |
+| ------------ | ------------------------------------------------------------------------------- |
+| `succeeded`  | stopReason `end_turn` and the last line reports `success`                       |
+| `failed`     | the last line reports `failure`, or another stopReason                          |
+| `no-result`  | `end_turn` without a valid result line                                          |
+| `crashed`    | the process failed to start, exited or broke the connection                     |
+| `signed-out` | the agent answered with ACP's "authentication required" error                   |
+| `timed-out`  | no end of turn before the timeout; `session/cancel`, then the process is killed |
+| `cancelled`  | stopped by the caller                                                           |
 
 The line may also carry notes for the [review card](review-card.md). They are optional; a malformed one is dropped and never changes the outcome:
 
@@ -95,13 +98,14 @@ Every event is appended to `.plans/.specter/plans/<slug>/transcripts/<taskId>/<a
 
 The server's runner (`src/runner`) runs the selected tasks one at a time in dependency order. A failed task pauses the run and leaves the rest pending. The queue lives in `.plans/.specter/plans/<slug>/runs/<runId>.json`; after a server restart, a task that was running is reported as failed and the run is paused.
 
-| Endpoint                                              | Does                                         |
-| ----------------------------------------------------- | -------------------------------------------- |
-| `GET /api/agents`                                     | Agents for the picker, and the default       |
-| `POST /api/plans/:slug/runs` `{taskIds, agent?}`      | Start a run (the interview must be over)     |
-| `POST /api/plans/:slug/runs/:runId/retry` `{taskId?}` | Retry a failed task and continue             |
-| `POST /api/plans/:slug/runs/:runId/skip` `{taskId}`   | Skip a failed or pending task                |
-| `POST /api/plans/:slug/runs/:runId/cancel`            | Stop the agent; remaining tasks stay pending |
-| `POST /api/plans/:slug/runs/:runId/resume`            | Continue, retrying failed tasks              |
+| Endpoint                                              | Does                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------- |
+| `GET /api/agents`                                     | Agents for the picker, and the default               |
+| `POST /api/agents/:name/login`                        | Run the agent's `loginCommand`; answers when it ends |
+| `POST /api/plans/:slug/runs` `{taskIds, agent?}`      | Start a run (the interview must be over)             |
+| `POST /api/plans/:slug/runs/:runId/retry` `{taskId?}` | Retry a failed task and continue                     |
+| `POST /api/plans/:slug/runs/:runId/skip` `{taskId}`   | Skip a failed or pending task                        |
+| `POST /api/plans/:slug/runs/:runId/cancel`            | Stop the agent; remaining tasks stay pending         |
+| `POST /api/plans/:slug/runs/:runId/resume`            | Continue, retrying failed tasks                      |
 
 The SSE stream sends `run` events with the run record and `transcript` events with each new transcript entry.

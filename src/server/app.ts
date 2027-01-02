@@ -5,7 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { agentInstalled, defaultAgentName, listAgents, loadConfig } from '../acp/index.js';
+import {
+  agentInstalled,
+  AgentLogins,
+  defaultAgentName,
+  listAgents,
+  loadConfig,
+} from '../acp/index.js';
 import { TASK_ID_PATTERN } from '../plan/validate.js';
 import { RunError, Runner, type ExecuteTask } from '../runner/index.js';
 import { getTaskReview, taskFileDiff } from '../runner/review.js';
@@ -109,6 +115,7 @@ export function createApp(opts: AppOptions): ServerApp {
     home: opts.home,
     onEvent: (e) => watcher.publish(e),
   });
+  const logins = new AgentLogins();
   const started = Promise.all([opts.watcher ? undefined : watcher.start(), runner.start()]);
   // The UI comes from opts.webDir, the standalone binary's embedded files, or dist/web.
   const webDir = opts.webDir ?? (embeddedFile('web/index.html') ? undefined : findWebDir());
@@ -253,8 +260,21 @@ export function createApp(opts: AppOptions): ServerApp {
       installed: agentInstalled(a, root),
       installCommand: a.installCommand,
       installHelp: a.installHelp,
+      loginCommand: a.loginCommand,
     }));
     return c.json({ agents, defaultAgent: defaultAgentName(config, root) });
+  });
+
+  // Answers once the person has finished signing in, which can take minutes.
+  app.post('/api/agents/:name/login', async (c) => {
+    const name = c.req.param('name');
+    const agent = listAgents(await loadConfig(root, { home: opts.home })).find(
+      (a) => a.name === name,
+    );
+    if (!agent) throw new HttpError(404, `no agent "${name}"`);
+    if (!agent.loginCommand) throw new HttpError(400, `agent "${name}" has no loginCommand`);
+    await logins.login(agent, root);
+    return c.json({ ok: true });
   });
 
   app.get('/api/plans/:slug/runs', async (c) => {
@@ -440,6 +460,7 @@ export function createApp(opts: AppOptions): ServerApp {
     runner,
     close: () => {
       runner.close();
+      logins.close();
       watcher.close();
     },
   };

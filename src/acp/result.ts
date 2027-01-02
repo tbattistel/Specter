@@ -54,11 +54,12 @@ function focusList(v: unknown): ReviewFocus[] | undefined {
  * - `failed`: the agent reported failure, or stopped for another reason
  * - `no-result`: the turn ended but the last line was not a valid result line
  * - `crashed`: the agent process exited or the connection broke mid-run
+ * - `signed-out`: the agent refused to run because it has no usable login
  * - `timed-out`: no end of turn before the timeout (a hung agent)
  * - `cancelled`: stopped by the caller
  */
 export type RunOutcome =
-  'succeeded' | 'failed' | 'no-result' | 'crashed' | 'timed-out' | 'cancelled';
+  'succeeded' | 'failed' | 'no-result' | 'crashed' | 'signed-out' | 'timed-out' | 'cancelled';
 
 /**
  * Parse the last non-empty line of the agent's reply. Accepts

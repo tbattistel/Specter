@@ -20,6 +20,8 @@ export interface AgentSpec {
   installCommand?: string;
   /** How to install this agent, when there's no single command for it. */
   installHelp?: string;
+  /** A shell command that signs this agent in. The page's Sign in button runs it. */
+  loginCommand?: string;
 }
 
 /** The shape of `~/.specter/config.json` and `.plans/specter.config.json`. */
@@ -58,6 +60,7 @@ export const BUILT_IN_AGENTS: Readonly<Record<string, AgentSpec>> = {
     command: 'codex-acp',
     args: [],
     installCommand: 'npm i -g @agentclientprotocol/codex-acp',
+    loginCommand: 'codex login',
   },
   cursor: {
     label: 'Cursor',
@@ -65,12 +68,14 @@ export const BUILT_IN_AGENTS: Readonly<Record<string, AgentSpec>> = {
     args: ['acp'],
     installHelp:
       'Install the Cursor CLI, which adds the `agent` command. If your install names it `cursor-agent`, set "command": "cursor-agent" for this agent in specter.config.json.',
+    loginCommand: 'agent login',
   },
   claude: {
     label: 'Claude Code',
     command: 'claude-agent-acp',
     args: [],
     installCommand: 'npm i -g @agentclientprotocol/claude-agent-acp',
+    loginCommand: 'claude auth login',
   },
 };
 
@@ -167,6 +172,18 @@ export function missingAgentMessage(agent: ResolvedAgent): string {
       ? ` ${agent.installHelp}`
       : ` Install it, or set "command" for agent "${agent.name}" in specter.config.json.`;
   return `${agent.label ?? agent.name} can't start: the command "${agent.command}" isn't installed or isn't on the PATH.${how}`;
+}
+
+/**
+ * What to tell someone whose agent refused to run because it has no usable login.
+ * `detail` is the agent's own error; it's kept when it says more than the generic text.
+ */
+export function signedOutMessage(agent: ResolvedAgent, detail = ''): string {
+  const how = agent.loginCommand
+    ? `Run \`${agent.loginCommand}\` in a terminal to sign in`
+    : 'Sign in to it in a terminal';
+  const own = detail.replace(/^Authentication required(:\s*|$)/i, '').trim();
+  return `${agent.label ?? agent.name} isn't signed in, or its login has expired. ${how}, then retry the task.${own ? ` The agent said: ${own}` : ''}`;
 }
 
 /** The agent picked when none is chosen: the configured default, else the first installed one. */

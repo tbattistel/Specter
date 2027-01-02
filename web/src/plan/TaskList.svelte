@@ -6,6 +6,7 @@
   import { reqAnchor, taskAnchor } from '../lib/coverage.js';
   import { laterDependents, type TaskRunUi } from '../lib/runs.js';
   import ReviewCard from './ReviewCard.svelte';
+  import SignIn from './SignIn.svelte';
 
   let {
     slug,
@@ -158,7 +159,9 @@
           {/if}
         </div>
         {#if progress.tasks[t.id]?.error && st === 'failed'}
+          {@const login = run?.signIn(t.id)}
           <p class="error">{progress.tasks[t.id]?.error}</p>
+          {#if login}<SignIn {...login} />{/if}
         {/if}
         {#if run && (ctl?.retry || ctl?.skip)}
           <div class="actions">
