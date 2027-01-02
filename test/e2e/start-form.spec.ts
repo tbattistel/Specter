@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.js';
+import { expect, questionCard, test } from './fixtures.js';
 
 test('the start form uses the full width and fits one screen', async ({ page, agent }) => {
   const created = await agent.newDraft('Add a dark mode to the settings page');
@@ -93,4 +93,62 @@ test('a tooltip that hangs below the page content shows in full', async ({ page,
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('the form and requirements fold away during the interview', async ({ page, agent }) => {
+  const SLUG = 'dark-mode';
+  const created = await agent.newDraft('Add a dark mode to the settings page');
+  const { draftId, url } = created.json;
+  const waiting = agent.wait(draftId);
+  await page.goto(url);
+  await page.getByLabel('Title', { exact: true }).fill('Dark mode');
+  await page.getByLabel('Max questions').fill('2');
+  await page.getByRole('button', { name: 'Start Plan' }).click();
+  expect((await waiting).code).toBe(0);
+
+  await agent.writeRequirements(SLUG, 'feature-dark-mode', {
+    draftId,
+    title: 'Dark mode',
+    interview: { asked: 0, total: 2 },
+  });
+  const requirement = page.getByRole('heading', { name: /R1 Switch theme/ });
+  const form = page.getByRole('textbox', { name: 'Requirements' });
+  const fold = page.getByRole('button', { name: /Dark mode · / });
+  await expect(requirement).toBeVisible();
+  await expect(fold).toHaveCount(0);
+
+  // The first question folds the form and the requirements into one line.
+  const first = agent.ask(SLUG, 'First question?', ['Yes', 'No']);
+  const card = questionCard(page);
+  await expect(card.getByRole('heading', { name: 'First question?' })).toBeVisible();
+  await expect(fold).toHaveText(/Dark mode · 2 requirements/);
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(form).toBeHidden();
+  await expect(requirement).toBeHidden();
+
+  // Opened again, it stays open as the next question arrives.
+  await fold.click();
+  await expect(form).toBeVisible();
+  await expect(requirement).toBeVisible();
+  await card.getByRole('button', { name: 'Yes' }).click();
+  expect((await first).code).toBe(0);
+  await agent.editPlan(SLUG, (p) => ({ ...p, interview: { asked: 1, total: 2 } }));
+  const second = agent.ask(SLUG, 'Second question?', ['Yes', 'No']);
+  await expect(card.getByRole('heading', { name: 'Second question?' })).toBeVisible();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(requirement).toBeVisible();
+
+  // Folded by hand, it opens again when the interview is over.
+  await fold.click();
+  await expect(requirement).toBeHidden();
+  await card.getByRole('button', { name: 'Yes' }).click();
+  expect((await second).code).toBe(0);
+  await agent.writePlan(SLUG, 'feature-dark-mode', {
+    draftId,
+    title: 'Dark mode',
+    status: 'ready-for-review',
+    interview: { asked: 2, total: 2 },
+  });
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(requirement).toBeVisible();
 });

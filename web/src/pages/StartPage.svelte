@@ -196,6 +196,38 @@
     },
   ]);
 
+  // Once the first question arrives, the form and the written requirements fold into one
+  // line so the question card is in view. Folding happens once: if the user opens them
+  // again they stay open through later questions, and they open again when the interview
+  // is over.
+  const questionAsked = $derived(!!detail?.questions.current);
+  const interviewDone = $derived(interviewOver(plan?.status));
+  let reqOpen = $state(true);
+  let folded = $state(false);
+  let wasDone: boolean | undefined;
+  $effect(() => {
+    if (!folded && questionAsked && !interviewDone) {
+      folded = true;
+      reqOpen = false;
+    }
+  });
+  $effect(() => {
+    if (interviewDone && wasDone === false) reqOpen = true;
+    wasDone = interviewDone;
+  });
+  const reqCount = $derived.by(() => {
+    const m = detail?.plan;
+    if (!m) return 0;
+    if (plan?.type === 'bugfix' && m.bug)
+      return m.bug.current.length + m.bug.expected.length + m.bug.unchanged.length;
+    return m.requirements.length;
+  });
+  const reqSummary = $derived(
+    `${plan?.title || title} · ${reqCount} ${
+      isBug ? (reqCount === 1 ? 'item' : 'items') : reqCount === 1 ? 'requirement' : 'requirements'
+    }`,
+  );
+
   const StepGraph = import('../graph/StepGraph.svelte');
 </script>
 
@@ -215,7 +247,19 @@
   <PlanTabs {tabs}>
     {#snippet children(tab)}
       {#if tab === 'requirements'}
-        <form class="req card" onsubmit={submit}>
+        {#if folded}
+          <button
+            type="button"
+            class="fold"
+            aria-expanded={reqOpen}
+            aria-controls="start-form start-spec"
+            onclick={() => (reqOpen = !reqOpen)}
+          >
+            <span class="chev" aria-hidden="true">{reqOpen ? '▾' : '▸'}</span>
+            <span class="fold-text">{reqSummary}</span>
+          </button>
+        {/if}
+        <form id="start-form" class="req card" onsubmit={submit} hidden={!reqOpen}>
           <label class="row">
             <span class="label">Title</span>
             <!-- svelte-ignore a11y_autofocus -->
@@ -316,7 +360,7 @@
           {/if}
         {/if}
         {#if slug && detail?.plan}
-          <section class="spec">
+          <section id="start-spec" class="spec" hidden={!reqOpen}>
             {#if plan?.type === 'bugfix' && detail.plan.bug}
               <BugAnalysis {slug} bug={detail.plan.bug} tasks={plan.tasks} />
             {:else if plan?.type !== 'bugfix'}
@@ -548,6 +592,10 @@
   .spec {
     margin-top: 1rem;
   }
+  .req[hidden],
+  .spec[hidden] {
+    display: none;
+  }
   .panel {
     padding: 1rem 1.25rem;
     min-width: 0;
@@ -556,6 +604,35 @@
     border-radius: var(--card-radius);
     box-shadow: 4px 4px 0 var(--shadow);
   }
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: var(--line) solid var(--border);
+    border-radius: var(--card-radius);
+    background: var(--surface);
+    box-shadow: 4px 4px 0 var(--shadow);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fold:hover {
+    background: var(--surface-2);
+  }
+  .fold-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chev {
+    width: 1em;
+    color: var(--muted);
+  }
+
   /* Empty tabs look like a switched-on screen waiting for input. */
   .empty {
     margin: 0;
