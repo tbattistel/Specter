@@ -196,6 +196,7 @@ npm run dev            # UI with hot reload; run `npm run dev:server` alongside 
 npm run build:binary   # standalone binary for this machine in dist/binary/
 ```
 
+- `npm run promo` records the promo video from the real pages and saves it as `promo/specter-promo.mp4`. It needs a build, and `npm run promo:setup` once (it installs ffmpeg, a speech model's library and Chromium without changing `package.json`; run it again after `npm ci`). The story and voiceover are in [`test/promo/story.ts`](test/promo/story.ts); after changing a spoken line, run `npm run promo:voice`. Watch the video before you post it.
 - The task list is the [issues on GitHub](https://github.com/tbattistel/Specter/issues). [`AGENTS.md`](AGENTS.md) says how to pick up, write and finish a task.
 - The v1 build plan is [`.plans/specter-v1.md`](.plans/specter-v1.md), smoke-test results are in [`docs/smoke-test.md`](docs/smoke-test.md), and releases are described in [`docs/releasing.md`](docs/releasing.md).
 - All ACP code stays in `src/acp`; Svelte Flow and ELK.js stay behind one `StepGraph` component and one `layout(tasks)` function; skills call the installed `specter`, not `npx`.
